@@ -272,6 +272,27 @@ static func load_all_events() -> Array[DirectorEvent]:
 			"min_loop": 1, "max_loop": 99,
 			"speaker": "THOUGHT",
 			"dialogue": "'104.4 MHz — 03:17' is penciled neatly across the back of the frame."
+		},
+		# Lowest-priority fallbacks so every interactable always answers (no silent dead ends).
+		{
+			"id": "generic_mirror_wait", "target_id": "mirror", "priority": 0, "weight": 1.0,
+			"min_loop": 1, "max_loop": 99,
+			"speaker": "THOUGHT",
+			"dialogue": "Your reflection waits for you to blink first."
+		},
+		{
+			"id": "generic_door_wait", "target_id": "door", "priority": 0, "weight": 1.0,
+			"min_loop": 1, "max_loop": 99,
+			"speaker": "THOUGHT",
+			"dialogue": "The handle is cold. Not yet.",
+			"world_effects": ["sfx_door_locked"]
+		},
+		{
+			"id": "generic_radio_hiss", "target_id": "radio", "priority": 0, "weight": 1.0,
+			"min_loop": 1, "max_loop": 99,
+			"speaker": "RADIO",
+			"dialogue": "Soft static. The dial will not settle on anything yet.",
+			"world_effects": ["sfx_radio_static"]
 		}
 	]
 

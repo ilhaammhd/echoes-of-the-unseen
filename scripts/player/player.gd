@@ -1,8 +1,9 @@
 extends CharacterBody3D
+## Offline single-player first-person controller (WASD, mouse look, touch input, E interaction).
+## Pausable: stops processing completely while the pause menu is open.
 
 signal interaction_requested(interaction_id: String)
 signal focus_changed(interaction_id: String, prompt_text: String)
-signal transform_updated(pos: Vector3, yaw: float)
 
 @export var move_speed: float = 3.3
 @export var gravity: float = 18.0
@@ -17,9 +18,9 @@ var _focused_body: Node = null
 var _focused_id: String = ""
 var _stride_accum: float = 0.0
 var _bob_phase: float = 0.0
-var _net_sync_accum: float = 0.0
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	collision_layer = 1
 	collision_mask = 1
 
@@ -56,11 +57,10 @@ func apply_touch_look(delta_px: Vector2) -> void:
 		camera.rotation.x = pitch
 
 func trigger_interact() -> void:
-	if controls_locked:
+	if controls_locked or _focused_id.is_empty():
 		return
-	if not _focused_id.is_empty():
-		SettingsManager.trigger_haptic(22)
-		interaction_requested.emit(_focused_id)
+	SettingsManager.trigger_haptic(22)
+	interaction_requested.emit(_focused_id)
 
 func reset_view(pos: Vector3, yaw_rad: float = 0.0) -> void:
 	global_position = pos
@@ -94,22 +94,17 @@ func _physics_process(delta: float) -> void:
 		Input.get_action_strength("move_backward") - Input.get_action_strength("move_forward")
 	)
 	var combined := (kb_dir + _touch_move).limit_length(1.0)
-	var local_dir := Vector3(combined.x, 0.0, combined.y)
-	var world_dir := (transform.basis * local_dir)
+	var world_dir := (transform.basis * Vector3(combined.x, 0.0, combined.y))
 	world_dir.y = 0.0
 	if world_dir.length() > 1.0:
 		world_dir = world_dir.normalized()
 
-	var target_vx := world_dir.x * move_speed
-	var target_vz := world_dir.z * move_speed
-	velocity.x = move_toward(velocity.x, target_vx, 18.0 * delta)
-	velocity.z = move_toward(velocity.z, target_vz, 18.0 * delta)
-
+	velocity.x = move_toward(velocity.x, world_dir.x * move_speed, 18.0 * delta)
+	velocity.z = move_toward(velocity.z, world_dir.z * move_speed, 18.0 * delta)
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
 		velocity.y = 0.0
-
 	move_and_slide()
 
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
@@ -117,8 +112,7 @@ func _physics_process(delta: float) -> void:
 		_stride_accum += horiz_speed * delta
 		if _stride_accum >= 1.55:
 			_stride_accum = 0.0
-			if is_instance_valid(AudioEngine):
-				AudioEngine.play_footstep()
+			AudioEngine.play_footstep()
 		if not bool(SettingsManager.get_setting("reduce_motion", false)):
 			_bob_phase += horiz_speed * delta * 4.2
 			camera.position.y = 1.56 + sin(_bob_phase) * 0.026
@@ -129,11 +123,6 @@ func _physics_process(delta: float) -> void:
 
 	_update_focus()
 
-	_net_sync_accum += delta
-	if _net_sync_accum >= 0.10:
-		_net_sync_accum = 0.0
-		transform_updated.emit(global_position, rotation.y)
-
 func _update_focus() -> void:
 	var new_body: Node = null
 	var new_id := ""
@@ -143,8 +132,7 @@ func _update_focus() -> void:
 		if col is Node and col.has_meta("interaction_id"):
 			new_body = col
 			new_id = str(col.get_meta("interaction_id"))
-			var verb := str(col.get_meta("action_verb", "INSPECT"))
-			new_prompt = verb
+			new_prompt = str(col.get_meta("action_verb", "INSPECT"))
 
 	if new_body != _focused_body:
 		_set_body_highlight(_focused_body, false)

@@ -3,6 +3,8 @@ extends RefCounted
 
 const MIRROR_SHADER := preload("res://assets/shaders/mirror_surface.gdshader")
 
+static var _material_cache: Dictionary = {}
+
 static func build_room(parent: Node3D) -> Dictionary:
 	var refs: Dictionary = {}
 	var root := Node3D.new()
@@ -37,6 +39,7 @@ static func build_room(parent: Node3D) -> Dictionary:
 	threshold_light.position = Vector3(0, 1.8, -5.9)
 	threshold_light.light_color = Color(0.95, 0.88, 0.72)
 	threshold_light.light_energy = 0.0
+	threshold_light.visible = false # Enabled only for endings; avoids a zero-energy light cost.
 	threshold_light.omni_range = 4.5
 	root.add_child(threshold_light)
 	refs["threshold_light"] = threshold_light
@@ -243,6 +246,18 @@ static func build_room(parent: Node3D) -> Dictionary:
 
 	return refs
 
+static func _shared_material(color: Color, rough: float) -> StandardMaterial3D:
+	# Static props share materials by (color, roughness) so the Compatibility renderer can
+	# reuse state between draw calls. Interactables keep unique materials (highlighting mutates them).
+	var key := "%s|%.2f" % [color.to_html(), rough]
+	if _material_cache.has(key):
+		return _material_cache[key]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = rough
+	_material_cache[key] = mat
+	return mat
+
 static func _box(parent: Node3D, label: String, pos: Vector3, size: Vector3, color: Color, rough: float, with_collision: bool) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = label
@@ -250,10 +265,7 @@ static func _box(parent: Node3D, label: String, pos: Vector3, size: Vector3, col
 	bm.size = size
 	mi.mesh = bm
 	mi.position = pos
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = rough
-	mi.material_override = mat
+	mi.material_override = _shared_material(color, rough)
 	parent.add_child(mi)
 	if with_collision:
 		var sb := StaticBody3D.new()

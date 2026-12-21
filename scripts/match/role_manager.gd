@@ -1,11 +1,18 @@
 extends Node
-
-# Server-authoritative hidden role assignment and asymmetric psychological clue generator.
-# Supports extensible role definitions while keeping all hidden roles private until match end.
+## Server-authoritative hidden role assignment and asymmetric psychological clue generator.
+##
+## Deception integrity guarantees:
+## - Hidden roles live exclusively in `_server_roles` on the host and are delivered privately
+##   via `rpc_id(peer_id, ...)`. No client ever receives another player's role before Outcome.
+## - Room anomalies (flickers, mirror ripples, radio bursts) are DECOUPLED from prop
+##   interaction timing: tampering queues a delayed, unattributed anomaly and the host also
+##   emits occasional decoy ambient anomalies so actors cannot be fingerprinted from effects.
+## - Protector shielding is validated on the server to Discussion/Voting phases only.
 
 signal private_role_assigned(role_id: String, role_title: String, instructions: String)
 signal private_clue_received(target_id: String, clue_text: String, is_unsettling: bool)
 signal shield_confirmed(target_peer_id: int, target_name: String)
+signal shield_rejected(reason: String)
 
 const ROLE_OBSERVER := "OBSERVER"
 const ROLE_WITNESS := "WITNESS"
@@ -17,17 +24,17 @@ var role_definitions: Dictionary = {
 	ROLE_OBSERVER: {
 		"title": "Observer",
 		"alignment": "INVESTIGATOR",
-		"instructions": "Inspect objects to read interaction counts and distortion traces. Beware: high anomaly tension can occasionally invert one perceptual reading. Expose the Manipulator."
+		"instructions": "Inspect objects to see touch counts and tampering traces. As room tension rises from tampered props, perceptual blur can invert a reading. Cross-check with others to expose the Manipulator."
 	},
 	ROLE_WITNESS: {
 		"title": "Witness",
 		"alignment": "INVESTIGATOR",
-		"instructions": "Uncover authentic fragments of the 03:17 incident. If the Manipulator tampers with an object first, the clue you read from it will be subtly falsified."
+		"instructions": "Gather authentic fragments of the 03:17 incident. If the Manipulator tampers with an object before you inspect it, your clue from that object will be falsified."
 	},
 	ROLE_MANIPULATOR: {
 		"title": "Manipulator",
 		"alignment": "DECEPTION",
-		"instructions": "Every object you inspect secretly plants a false echo that misleads others and triggers room anomalies. Cast doubt during Discussion and avoid being voted out."
+		"instructions": "Inspecting an object secretly plants a false echo framing another sleeper and builds delayed anomaly tension. Cast doubt during Discussion and survive the vote."
 	},
 	ROLE_PROTECTOR: {
 		"title": "Protector",
@@ -37,22 +44,22 @@ var role_definitions: Dictionary = {
 	ROLE_UNKNOWN: {
 		"title": "Unknown",
 		"alignment": "UNCERTAIN",
-		"instructions": "Your memory is fractured and your clues contradict everyone else's. Inspect at least 2 distinct objects to anchor yourself and survive the final vote."
+		"instructions": "Your memory is fractured and your clues contradict the room. Inspect at least 2 distinct objects to anchor your memory and survive the vote to claim an Unknown survival bonus."
 	}
 }
 
-# Client-local private role knowledge ONLY (never stores other players' roles)
+# Client-local private knowledge ONLY
 var my_role_id: String = ""
 var my_role_title: String = ""
 var my_role_instructions: String = ""
 var my_clue_history: Array[String] = []
 var my_shield_used: bool = false
 
-# Server-only authoritative secret state
+# Host-only authoritative secret state
 var _server_roles: Dictionary = {} # int peer_id -> String role_id
 var _server_prop_state: Dictionary = {} # String target_id -> Dictionary
 var _server_player_inspected: Dictionary = {} # int peer_id -> Array[String]
-var _server_protector_shields: Dictionary = {} # int protector_id -> int shielded_peer_id
+var _server_protector_shields: Dictionary = {} # int protector_id -> int target_peer_id
 var _server_rng := RandomNumberGenerator.new()
 
 const PROP_AUTHENTIC_CLUES: Dictionary = {
@@ -85,6 +92,11 @@ func clear_role_state() -> void:
 	_server_player_inspected.clear()
 	_server_protector_shields.clear()
 
+func server_forget_peer(peer_id: int) -> void:
+	if not NetworkManager.is_host():
+		return
+	_server_protector_shields.erase(peer_id)
+
 func server_assign_roles(peer_ids: Array[int], optional_seed: int = 0) -> void:
 	if not NetworkManager.is_host():
 		return
@@ -109,7 +121,6 @@ func server_assign_roles(peer_ids: Array[int], optional_seed: int = 0) -> void:
 	var shuffled_peers: Array[int] = peer_ids.duplicate()
 	_shuffle_ints(shuffled_peers)
 
-	# Guarantee 1 Manipulator for deception tension; draw remaining roles from the other 4 archetypes
 	var secondary_pool: Array[String] = [ROLE_OBSERVER, ROLE_WITNESS, ROLE_PROTECTOR, ROLE_UNKNOWN]
 	_shuffle_strings(secondary_pool)
 
@@ -130,15 +141,22 @@ func server_assign_roles(peer_ids: Array[int], optional_seed: int = 0) -> void:
 			_rpc_deliver_private_role.rpc_id(pid, r_id, title, instr)
 
 func server_get_role(peer_id: int) -> String:
-	if not NetworkManager.is_host():
-		return ""
-	return str(_server_roles.get(peer_id, ""))
+	return str(_server_roles.get(peer_id, "")) if NetworkManager.is_host() else ""
 
 func server_get_manipulator_id() -> int:
+	if not NetworkManager.is_host():
+		return 0
 	for pid in _server_roles.keys():
 		if _server_roles[pid] == ROLE_MANIPULATOR:
 			return int(pid)
 	return 0
+
+func server_get_tampered_count() -> int:
+	var count := 0
+	for pstate in _server_prop_state.values():
+		if bool((pstate as Dictionary).get("tampered", false)):
+			count += 1
+	return count
 
 func server_get_all_roles_for_reveal() -> Dictionary:
 	if not NetworkManager.is_host():
@@ -157,7 +175,6 @@ func server_get_all_roles_for_reveal() -> Dictionary:
 	return reveal
 
 func server_get_shielded_targets() -> Dictionary:
-	# Returns target_peer_id -> shield_count
 	var counts: Dictionary = {}
 	for target_id in _server_protector_shields.values():
 		var tid := int(target_id)
@@ -167,17 +184,21 @@ func server_get_shielded_targets() -> Dictionary:
 func request_protector_shield(target_peer_id: int) -> void:
 	if not NetworkManager.has_active_connection() or my_role_id != ROLE_PROTECTOR or my_shield_used:
 		return
+	if VotingManager.current_phase not in [VotingManager.Phase.DISCUSSION, VotingManager.Phase.VOTING]:
+		shield_rejected.emit("Shield can only be used during Discussion or Voting.")
+		return
 	if multiplayer.is_server():
 		_server_apply_shield(1, target_peer_id)
 	else:
 		_rpc_request_protector_shield.rpc_id(1, target_peer_id)
 
+## Resolves an object interaction on the host and privately delivers the resulting clue.
+## Returns {"clue": String, "unsettling": bool, "queue_delayed_anomaly": String}.
 func server_process_interaction(peer_id: int, target_id: String) -> Dictionary:
-	# Returns {"clue": String, "unsettling": bool, "room_anomaly": String}
 	if not NetworkManager.is_host():
 		return {}
 	if not _server_prop_state.has(target_id):
-		return {"clue": "Nothing unusual.", "unsettling": false, "room_anomaly": ""}
+		return {"clue": "Nothing unusual.", "unsettling": false, "queue_delayed_anomaly": ""}
 
 	var role := server_get_role(peer_id)
 	var pstate: Dictionary = _server_prop_state[target_id]
@@ -192,48 +213,49 @@ func server_process_interaction(peer_id: int, target_id: String) -> Dictionary:
 
 	var clue := ""
 	var unsettling := false
-	var anomaly := ""
+	var queued_anomaly := ""
 
 	match role:
 		ROLE_MANIPULATOR:
 			pstate["tampered"] = true
 			pstate["decoy_name"] = _pick_decoy_name(peer_id)
 			unsettling = true
-			var anomalies := ["flicker", "mirror_ripple", "radio_burst", ""]
-			anomaly = anomalies[_server_rng.randi_range(0, anomalies.size() - 1)]
-			clue = "[DECEPTION] False echo planted in " + target_id.to_upper() + " framing '" + str(pstate["decoy_name"]) + "'."
+			var anomalies: Array[String] = ["flicker", "mirror_ripple", "radio_burst"]
+			queued_anomaly = anomalies[_server_rng.randi_range(0, anomalies.size() - 1)]
+			clue = "[DECEPTION] False echo planted in %s framing '%s'." % [target_id.to_upper(), str(pstate["decoy_name"])]
 
 		ROLE_PROTECTOR:
 			if bool(pstate.get("tampered", false)):
 				pstate["tampered"] = false
 				pstate["decoy_name"] = ""
-				clue = "[PROTECTOR] You detected and purged a fabricated echo from the " + target_id.to_upper() + "."
+				clue = "[PROTECTOR] You detected and purged a fabricated echo from the %s." % target_id.to_upper()
 			else:
-				clue = str(PROP_AUTHENTIC_CLUES.get(target_id, "")) + " (Verified untampered.)"
+				clue = "%s (Verified untampered.)" % str(PROP_AUTHENTIC_CLUES.get(target_id, ""))
 
 		ROLE_OBSERVER:
 			var touches := int(pstate.get("touch_count", 1))
 			var tampered := bool(pstate.get("tampered", false))
-			# Subtle psychological uncertainty: 20% chance perception blurs when tampered
-			var perceptual_blur := tampered and (_server_rng.randf() < 0.20)
-			var reported_state := (not tampered) if perceptual_blur else tampered
+			# Tension-scaled perceptual blur: 0% at 0 tampered props, 10% at 1, up to 35% at 3+.
+			var blur_chance := clampf(float(server_get_tampered_count()) * 0.10, 0.0, 0.35)
+			var blurred := tampered and (_server_rng.randf() < blur_chance)
+			var reported_state := (not tampered) if blurred else tampered
 			if reported_state:
 				unsettling = true
-				clue = "[OBSERVER] " + target_id.to_upper() + " examined " + str(touches) + " time(s). ANOMALY RESIDUE DETECTED — someone altered this object."
+				clue = "[OBSERVER] %s examined %d time(s). ANOMALY RESIDUE DETECTED — someone altered this object." % [target_id.to_upper(), touches]
 			else:
-				var prev_str := (" Last touched by " + LobbyManager.get_player_name(prev_actor_id) + ".") if prev_actor_id > 0 and prev_actor_id != peer_id else ""
-				clue = "[OBSERVER] " + target_id.to_upper() + " examined " + str(touches) + " time(s). Surface appears undisturbed." + prev_str
+				var prev_str := (" Last touched by %s." % LobbyManager.get_player_name(prev_actor_id)) if prev_actor_id > 0 and prev_actor_id != peer_id else ""
+				clue = "[OBSERVER] %s examined %d time(s). Surface appears undisturbed.%s" % [target_id.to_upper(), touches, prev_str]
 
 		ROLE_UNKNOWN:
 			unsettling = true
 			var other_name := _pick_decoy_name(peer_id)
-			clue = "[UNKNOWN] Contradictory memory on " + target_id.to_upper() + ": clock reads 07:13 instead of 03:17, and you hear " + other_name + " whispering your name. (Anchored " + str(inspected.size()) + "/2)"
+			clue = "[UNKNOWN] Contradictory memory on %s: clock reads 07:13 instead of 03:17, and you hear %s whispering your name. (Anchored %d/2)" % [target_id.to_upper(), other_name, inspected.size()]
 
-		_: # WITNESS (and extensible default roles)
+		_:
 			if bool(pstate.get("tampered", false)):
 				unsettling = true
 				var decoy := str(pstate.get("decoy_name", "someone nearby"))
-				clue = "[ALTERED FRAGMENT?] " + target_id.to_upper() + " suggests the recording started at 04:04 — and bears traces linked to " + decoy + "."
+				clue = "[ALTERED FRAGMENT?] %s suggests the recording started at 04:04 — and bears traces linked to %s." % [target_id.to_upper(), decoy]
 			else:
 				clue = str(PROP_AUTHENTIC_CLUES.get(target_id, "Authentic trace verified."))
 
@@ -244,13 +266,17 @@ func server_process_interaction(peer_id: int, target_id: String) -> Dictionary:
 	else:
 		_rpc_deliver_private_clue.rpc_id(peer_id, target_id, clue, unsettling)
 
-	return {"clue": clue, "unsettling": unsettling, "room_anomaly": anomaly}
+	return {"clue": clue, "unsettling": unsettling, "queue_delayed_anomaly": queued_anomaly}
+
+func server_pick_ambient_anomaly() -> String:
+	var anomalies: Array[String] = ["flicker", "mirror_ripple", "radio_burst"]
+	return anomalies[_server_rng.randi_range(0, anomalies.size() - 1)]
 
 func _pick_decoy_name(exclude_peer_id: int) -> String:
 	var candidates: Array[String] = []
-	for pid in LobbyManager.players.keys():
-		if int(pid) != exclude_peer_id:
-			candidates.append(LobbyManager.get_player_name(int(pid)))
+	for pid in LobbyManager.get_sorted_peer_ids():
+		if pid != exclude_peer_id:
+			candidates.append(LobbyManager.get_player_name(pid))
 	if candidates.is_empty():
 		return "an unseen figure"
 	return candidates[_server_rng.randi_range(0, candidates.size() - 1)]
@@ -284,9 +310,14 @@ func _deliver_local_clue(target_id: String, clue_text: String, unsettling: bool)
 func _server_apply_shield(protector_id: int, target_id: int) -> void:
 	if _server_roles.get(protector_id, "") != ROLE_PROTECTOR:
 		return
+	if VotingManager.current_phase not in [VotingManager.Phase.DISCUSSION, VotingManager.Phase.VOTING]:
+		_notify_shield_rejected(protector_id, "Shield is only active during Discussion or Voting.")
+		return
 	if _server_protector_shields.has(protector_id):
+		_notify_shield_rejected(protector_id, "You have already used your shield this round.")
 		return
 	if not LobbyManager.players.has(target_id) or target_id == protector_id:
+		_notify_shield_rejected(protector_id, "Choose another connected player to shield.")
 		return
 	_server_protector_shields[protector_id] = target_id
 	var tname := LobbyManager.get_player_name(target_id)
@@ -296,22 +327,31 @@ func _server_apply_shield(protector_id: int, target_id: int) -> void:
 	else:
 		_rpc_confirm_shield.rpc_id(protector_id, target_id, tname)
 
-@rpc("authority", "reliable")
+func _notify_shield_rejected(peer_id: int, reason: String) -> void:
+	if peer_id == 1:
+		shield_rejected.emit(reason)
+	else:
+		_rpc_shield_rejected.rpc_id(peer_id, reason)
+
+@rpc("authority", "call_remote", "reliable")
 func _rpc_deliver_private_role(role_id: String, title: String, instructions: String) -> void:
 	_apply_local_private_role(role_id, title, instructions)
 
-@rpc("authority", "reliable")
+@rpc("authority", "call_remote", "reliable")
 func _rpc_deliver_private_clue(target_id: String, clue_text: String, unsettling: bool) -> void:
 	_deliver_local_clue(target_id, clue_text, unsettling)
 
-@rpc("any_peer", "reliable")
+@rpc("any_peer", "call_remote", "reliable")
 func _rpc_request_protector_shield(target_peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
-	var sender := multiplayer.get_remote_sender_id()
-	_server_apply_shield(sender, target_peer_id)
+	_server_apply_shield(multiplayer.get_remote_sender_id(), target_peer_id)
 
-@rpc("authority", "reliable")
+@rpc("authority", "call_remote", "reliable")
 func _rpc_confirm_shield(target_peer_id: int, target_name: String) -> void:
 	my_shield_used = true
 	shield_confirmed.emit(target_peer_id, target_name)
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_shield_rejected(reason: String) -> void:
+	shield_rejected.emit(reason)

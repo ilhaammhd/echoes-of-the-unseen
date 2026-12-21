@@ -1,14 +1,23 @@
 class_name MultiplayerPlayer
 extends CharacterBody3D
-
-# First-person multiplayer character supporting 2-5 synchronized players in Room 404.
-# Local owner drives WASD + Mouse Look + Interaction Ray; Host validates & relays state to remote peers.
+## First-person multiplayer character (2-5 players in Room 404).
+##
+## Synchronization & security:
+## - Local owner sends transform updates only after the scene-ready handshake (`local_sync_enabled`).
+## - Host validates sender identity, rejects non-finite (NaN/Inf) coordinates and rotations,
+##   clamps movement to Room 404 bounds, enforces a max travel speed per interval (preventing
+##   instant cross-room teleports), and relays updates only to other scene-ready peers (never
+##   echoing back to the sender).
 
 signal local_interaction_requested(interaction_id: String)
 signal local_focus_changed(interaction_id: String, prompt_text: String)
 
 @export var move_speed: float = 3.25
 @export var gravity: float = 18.0
+
+## Generous slack above `move_speed` to absorb LAN jitter while rejecting cross-room teleports.
+const MAX_SERVER_SPEED := 7.5
+const MAX_STEP_FLOOR := 0.85
 
 var peer_id: int = 1
 var display_name: String = "Sleeper"
@@ -25,7 +34,7 @@ var arm_right: MeshInstance3D
 var name_label: Label3D
 
 var pitch: float = 0.0
-var anim_state: String = "idle" # idle | walk | interact
+var anim_state: String = "idle"
 
 var _touch_move := Vector2.ZERO
 var _focused_body: Node = null
@@ -34,26 +43,40 @@ var _stride_accum: float = 0.0
 var _sync_accum: float = 0.0
 var _interact_anim_timer: float = 0.0
 
-# Remote interpolation targets
+# Remote interpolation & server-side anti-teleport tracking
 var _net_pos: Vector3 = Vector3.ZERO
 var _net_yaw: float = 0.0
 var _net_pitch: float = 0.0
 var _net_anim: String = "idle"
 var _walk_cycle: float = 0.0
+var _last_server_update_ms: int = 0
 
 func configure_peer(id: int, p_name: String, spawn_pos: Vector3, spawn_yaw: float) -> void:
 	peer_id = id
-	name = "Peer_" + str(id)
+	name = "Peer_%d" % id
 	display_name = p_name
 	is_local_player = (NetworkManager.get_local_peer_id() == id)
 	_net_pos = spawn_pos
 	_net_yaw = spawn_yaw
+	_last_server_update_ms = Time.get_ticks_msec()
 	if is_inside_tree():
 		_apply_spawn_and_mode()
 
+func teleport_to_spawn(spawn_pos: Vector3, spawn_yaw: float) -> void:
+	_net_pos = spawn_pos
+	_net_yaw = spawn_yaw
+	_net_pitch = 0.0
+	pitch = 0.0
+	velocity = Vector3.ZERO
+	global_position = spawn_pos
+	rotation = Vector3(0.0, spawn_yaw, 0.0)
+	_last_server_update_ms = Time.get_ticks_msec()
+	if camera:
+		camera.rotation.x = 0.0
+
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1 # Collide with Room 404 architecture without blocking other players in narrow doorways
+	collision_mask = 1
 
 	var capsule := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -114,7 +137,6 @@ func _build_character_visuals() -> void:
 	head_mesh.material_override = coat_mat
 	head_pivot.add_child(head_mesh)
 
-	# Subtle visor/gaze indicator so players can see who a peer is staring at
 	var visor := MeshInstance3D.new()
 	var vbox := BoxMesh.new()
 	vbox.size = Vector3(0.16, 0.045, 0.05)
@@ -174,12 +196,11 @@ func apply_touch_look(delta_px: Vector2) -> void:
 	camera.rotation.x = pitch
 
 func trigger_interact() -> void:
-	if not is_local_player or controls_locked:
+	if not is_local_player or controls_locked or _focused_id.is_empty():
 		return
-	if not _focused_id.is_empty():
-		_interact_anim_timer = 0.35
-		anim_state = "interact"
-		local_interaction_requested.emit(_focused_id)
+	_interact_anim_timer = 0.35
+	anim_state = "interact"
+	local_interaction_requested.emit(_focused_id)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_local_player or controls_locked:
@@ -237,12 +258,11 @@ func _process_local_movement(delta: float) -> void:
 				AudioEngine.play_footstep()
 		_update_focus()
 
-	# Synchronize transform & animation state at 20 Hz
 	_sync_accum += delta
-	if _sync_accum >= 0.05 and NetworkManager.has_active_connection():
+	if _sync_accum >= 0.05 and NetworkManager.has_active_connection() and LobbyManager.local_sync_enabled:
 		_sync_accum = 0.0
 		if multiplayer.is_server():
-			_rpc_receive_authoritative_transform.rpc(global_position, rotation.y, pitch, anim_state)
+			NetBroadcast.to_scene_ready(self, &"_rpc_receive_authoritative_transform", [global_position, rotation.y, pitch, anim_state], false, 1)
 		else:
 			_rpc_submit_transform_to_host.rpc_id(1, global_position, rotation.y, pitch, anim_state)
 
@@ -286,28 +306,38 @@ func _update_focus() -> void:
 		_focused_id = new_id
 		local_focus_changed.emit(_focused_id, new_prompt)
 
+static func _is_finite_vec3(v: Vector3) -> bool:
+	return is_finite(v.x) and is_finite(v.y) and is_finite(v.z)
+
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _rpc_submit_transform_to_host(pos: Vector3, yaw_val: float, pitch_val: float, anim: String) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
 		return
-	# Server validation: ensure sender only updates their own assigned MultiplayerPlayer node
-	if multiplayer.get_remote_sender_id() != peer_id:
+	if not _is_finite_vec3(pos) or not is_finite(yaw_val) or not is_finite(pitch_val):
 		return
-	var clamped_pos := Vector3(
-		clampf(pos.x, -4.65, 4.65),
-		clampf(pos.y, -0.2, 2.2),
-		clampf(pos.z, -4.65, 4.65)
-	)
+
+	var bounded := Vector3(clampf(pos.x, -4.65, 4.65), clampf(pos.y, -0.2, 2.2), clampf(pos.z, -4.65, 4.65))
+	# Enforce speed cap against last accepted server position so clients cannot teleport.
+	var now_ms := Time.get_ticks_msec()
+	var dt := clampf(float(now_ms - _last_server_update_ms) / 1000.0, 0.02, 1.5)
+	_last_server_update_ms = now_ms
+	var max_step := maxf(MAX_STEP_FLOOR, MAX_SERVER_SPEED * dt)
+	var delta_vec := bounded - _net_pos
+	if delta_vec.length() > max_step:
+		bounded = _net_pos + delta_vec.normalized() * max_step
+
 	var valid_anim := anim if anim in ["idle", "walk", "interact"] else "idle"
-	_net_pos = clamped_pos
-	_net_yaw = yaw_val
+	_net_pos = bounded
+	_net_yaw = wrapf(yaw_val, -PI, PI)
 	_net_pitch = clampf(pitch_val, deg_to_rad(-80.0), deg_to_rad(80.0))
 	_net_anim = valid_anim
-	_rpc_receive_authoritative_transform.rpc(clamped_pos, _net_yaw, _net_pitch, valid_anim)
+
+	# Relay only to OTHER scene-ready peers (never echo back to the sender).
+	NetBroadcast.to_scene_ready(self, &"_rpc_receive_authoritative_transform", [bounded, _net_yaw, _net_pitch, valid_anim], false, peer_id)
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _rpc_receive_authoritative_transform(pos: Vector3, yaw_val: float, pitch_val: float, anim: String) -> void:
-	if is_local_player:
+	if is_local_player or not _is_finite_vec3(pos) or not is_finite(yaw_val) or not is_finite(pitch_val):
 		return
 	_net_pos = pos
 	_net_yaw = yaw_val

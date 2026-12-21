@@ -10,14 +10,30 @@ var ambience_player: AudioStreamPlayer
 var heartbeat_player: AudioStreamPlayer
 var sfx_pool: Array[AudioStreamPlayer] = []
 var voice_player: AudioStreamPlayer
+var startup_generation_ms: int = 0
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 4040317
 	_ensure_audio_buses()
+	var t0 := Time.get_ticks_msec()
 	_generate_all_streams()
+	startup_generation_ms = Time.get_ticks_msec() - t0
 	_setup_players()
 	SettingsManager.apply_category("audio")
+
+func _exit_tree() -> void:
+	stop_ambience()
+	for p in [ambience_player, heartbeat_player, voice_player]:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	for p in sfx_pool:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	streams.clear()
 
 func _ensure_audio_buses() -> void:
 	for bus_name in ["Ambience", "SFX", "Voice"]:

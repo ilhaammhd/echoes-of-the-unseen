@@ -61,7 +61,7 @@ func _ready() -> void:
 	UITheme.style_button(back_btn, false, 38.0)
 	back_btn.pressed.connect(func() -> void:
 		NetworkManager.stop_lan_listener()
-		if NetworkManager.conn_state == NetworkManager.ConnState.CONNECTING:
+		if NetworkManager.conn_state != NetworkManager.ConnState.IDLE:
 			NetworkManager.shutdown_network()
 		closed.emit()
 	)
@@ -97,19 +97,40 @@ func _ready() -> void:
 
 	NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
 	NetworkManager.lan_sessions_updated.connect(_on_lan_sessions_updated)
+	NetworkManager.lan_discovery_status_changed.connect(_on_lan_status_changed)
 	LobbyManager.lobby_updated.connect(_on_lobby_updated)
-	LobbyManager.lobby_error.connect(func(msg: String) -> void:
-		_status_indicator.text = "ERROR: " + msg
-		_status_indicator.add_theme_color_override("font_color", UITheme.COL_DANGER)
-	)
-	LobbyManager.match_launching.connect(func() -> void:
-		enter_match_scene.emit()
-	)
+	LobbyManager.lobby_error.connect(_on_lobby_error)
+	LobbyManager.match_launching.connect(_on_match_launching)
 
 	if not _is_host_tab and not NetworkManager.has_active_connection():
 		NetworkManager.start_lan_listener()
 
 	_refresh_ui_state()
+
+func _exit_tree() -> void:
+	if NetworkManager.connection_state_changed.is_connected(_on_connection_state_changed):
+		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
+	if NetworkManager.lan_sessions_updated.is_connected(_on_lan_sessions_updated):
+		NetworkManager.lan_sessions_updated.disconnect(_on_lan_sessions_updated)
+	if NetworkManager.lan_discovery_status_changed.is_connected(_on_lan_status_changed):
+		NetworkManager.lan_discovery_status_changed.disconnect(_on_lan_status_changed)
+	if LobbyManager.lobby_updated.is_connected(_on_lobby_updated):
+		LobbyManager.lobby_updated.disconnect(_on_lobby_updated)
+	if LobbyManager.lobby_error.is_connected(_on_lobby_error):
+		LobbyManager.lobby_error.disconnect(_on_lobby_error)
+	if LobbyManager.match_launching.is_connected(_on_match_launching):
+		LobbyManager.match_launching.disconnect(_on_match_launching)
+
+func _on_lobby_error(msg: String) -> void:
+	_status_indicator.text = "ERROR: " + msg
+	_status_indicator.add_theme_color_override("font_color", UITheme.COL_DANGER)
+
+func _on_match_launching() -> void:
+	enter_match_scene.emit()
+
+func _on_lan_status_changed(_available: bool, msg: String) -> void:
+	if is_instance_valid(_lan_list_box) and _lan_list_box.get_child_count() == 1 and _lan_list_box.get_child(0) is Label:
+		(_lan_list_box.get_child(0) as Label).text = msg
 
 func _build_host_section(parent: VBoxContainer) -> void:
 	_host_config_box = VBoxContainer.new()

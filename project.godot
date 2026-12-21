@@ -13,20 +13,20 @@ config_version=5
 config/name="ECHOES OF THE UNSEEN"
 config/description="First-person psychological horror game with offline single-player Director and local Wi-Fi ENet deception multiplayer."
 config/version="1.1.0"
-run/main_scene="res://scenes/title_screen.tscn"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/icons/icon.svg"
 
 [autoload]
 
-SettingsManager="*res://scripts/autoload/settings_manager.gd"
-SaveManager="*res://scripts/save_manager.gd"
-AudioEngine="*res://scripts/autoload/audio_engine.gd"
-GameManager="*res://scripts/game_manager.gd"
-NetworkManager="*res://scripts/network_manager.gd"
-LobbyManager="*res://scripts/lobby_manager.gd"
-RoleManager="*res://scripts/role_manager.gd"
-VotingManager="*res://scripts/voting_manager.gd"
+SettingsManager="*res://scripts/core/settings_manager.gd"
+SaveManager="*res://scripts/core/save_manager.gd"
+AudioEngine="*res://scripts/core/audio_engine.gd"
+GameManager="*res://scripts/core/game_manager.gd"
+NetworkManager="*res://scripts/network/network_manager.gd"
+LobbyManager="*res://scripts/network/lobby_manager.gd"
+RoleManager="*res://scripts/match/role_manager.gd"
+VotingManager="*res://scripts/match/voting_manager.gd"
 
 [display]
 

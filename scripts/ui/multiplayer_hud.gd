@@ -197,24 +197,85 @@ func _ready() -> void:
 	)
 	footer.add_child(disconnect_btn)
 
-	RoleManager.private_role_assigned.connect(func(_id: String, _t: String, _i: String) -> void: refresh_all())
-	RoleManager.private_clue_received.connect(func(_tid: String, _c: String, _u: bool) -> void: _refresh_clues())
-	RoleManager.shield_confirmed.connect(func(_pid: int, tname: String) -> void:
-		_discussion_feed.append_text("[color=#b8c4bc][PRIVATE] Shield active on " + tname + ".[/color]\n")
-		refresh_all()
-	)
-	VotingManager.phase_changed.connect(func(_p: int, _t: int, _h: String) -> void: refresh_all())
-	VotingManager.timer_ticked.connect(func(sec: int) -> void:
-		_timer_lbl.text = str(sec) + "s" if sec > 0 else ""
-	)
+	RoleManager.private_role_assigned.connect(_on_role_or_state_changed)
+	RoleManager.private_clue_received.connect(_on_clue_received)
+	RoleManager.shield_confirmed.connect(_on_shield_confirmed)
+	RoleManager.shield_rejected.connect(_on_system_warning)
+	VotingManager.phase_changed.connect(_on_phase_changed)
+	VotingManager.timer_ticked.connect(_on_timer_ticked)
 	VotingManager.discussion_message_added.connect(_append_discussion_item)
-	VotingManager.vote_progress_updated.connect(func(cast_cnt: int, total: int) -> void:
-		_discussion_feed.append_text("[color=#999ca3]Ballots submitted: " + str(cast_cnt) + " / " + str(total) + "[/color]\n")
-	)
-	VotingManager.outcome_revealed.connect(func(_res: Dictionary) -> void: refresh_all())
-	LobbyManager.lobby_updated.connect(func(_p: Dictionary, _c: String, _m: int) -> void: refresh_all())
+	VotingManager.vote_progress_updated.connect(_on_vote_progress)
+	VotingManager.local_vote_confirmed.connect(_on_local_vote_confirmed)
+	VotingManager.vote_rejected.connect(_on_system_warning)
+	VotingManager.outcome_revealed.connect(_on_outcome_revealed)
+	VotingManager.round_restarted.connect(_on_round_restarted)
+	LobbyManager.lobby_updated.connect(_on_lobby_updated)
 
 	_rebuild_discussion_log()
+	refresh_all()
+
+func _exit_tree() -> void:
+	if RoleManager.private_role_assigned.is_connected(_on_role_or_state_changed):
+		RoleManager.private_role_assigned.disconnect(_on_role_or_state_changed)
+	if RoleManager.private_clue_received.is_connected(_on_clue_received):
+		RoleManager.private_clue_received.disconnect(_on_clue_received)
+	if RoleManager.shield_confirmed.is_connected(_on_shield_confirmed):
+		RoleManager.shield_confirmed.disconnect(_on_shield_confirmed)
+	if RoleManager.shield_rejected.is_connected(_on_system_warning):
+		RoleManager.shield_rejected.disconnect(_on_system_warning)
+	if VotingManager.phase_changed.is_connected(_on_phase_changed):
+		VotingManager.phase_changed.disconnect(_on_phase_changed)
+	if VotingManager.timer_ticked.is_connected(_on_timer_ticked):
+		VotingManager.timer_ticked.disconnect(_on_timer_ticked)
+	if VotingManager.discussion_message_added.is_connected(_append_discussion_item):
+		VotingManager.discussion_message_added.disconnect(_append_discussion_item)
+	if VotingManager.vote_progress_updated.is_connected(_on_vote_progress):
+		VotingManager.vote_progress_updated.disconnect(_on_vote_progress)
+	if VotingManager.local_vote_confirmed.is_connected(_on_local_vote_confirmed):
+		VotingManager.local_vote_confirmed.disconnect(_on_local_vote_confirmed)
+	if VotingManager.vote_rejected.is_connected(_on_system_warning):
+		VotingManager.vote_rejected.disconnect(_on_system_warning)
+	if VotingManager.outcome_revealed.is_connected(_on_outcome_revealed):
+		VotingManager.outcome_revealed.disconnect(_on_outcome_revealed)
+	if VotingManager.round_restarted.is_connected(_on_round_restarted):
+		VotingManager.round_restarted.disconnect(_on_round_restarted)
+	if LobbyManager.lobby_updated.is_connected(_on_lobby_updated):
+		LobbyManager.lobby_updated.disconnect(_on_lobby_updated)
+
+func _on_role_or_state_changed(_id: String, _t: String, _i: String) -> void:
+	refresh_all()
+
+func _on_clue_received(_tid: String, _c: String, _u: bool) -> void:
+	_refresh_clues()
+
+func _on_shield_confirmed(_pid: int, tname: String) -> void:
+	_discussion_feed.append_text("[color=#b8c4bc][PRIVATE] Shield active on %s.[/color]\n" % tname)
+	refresh_all()
+
+func _on_system_warning(reason: String) -> void:
+	_discussion_feed.append_text("[color=#e83b3f][NOTICE] %s[/color]\n" % reason)
+	refresh_all()
+
+func _on_phase_changed(_p: int, _t: int, _h: String) -> void:
+	refresh_all()
+
+func _on_timer_ticked(sec: int) -> void:
+	_timer_lbl.text = ("%ds" % sec) if sec > 0 else ""
+
+func _on_vote_progress(cast_cnt: int, total: int) -> void:
+	_discussion_feed.append_text("[color=#999ca3]Ballots submitted: %d / %d[/color]\n" % [cast_cnt, total])
+
+func _on_local_vote_confirmed(_suspect_id: int) -> void:
+	refresh_all()
+
+func _on_outcome_revealed(_res: Dictionary) -> void:
+	refresh_all()
+
+func _on_round_restarted() -> void:
+	_rebuild_discussion_log()
+	refresh_all()
+
+func _on_lobby_updated(_p: Dictionary, _c: String, _m: int) -> void:
 	refresh_all()
 
 func _send_chat() -> void:

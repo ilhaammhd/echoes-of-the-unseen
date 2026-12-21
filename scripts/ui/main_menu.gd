@@ -31,6 +31,10 @@ func _ready() -> void:
 		_notice_lbl.text = GameManager.last_abort_reason
 		_notice_lbl.visible = true
 		GameManager.last_abort_reason = ""
+	elif is_instance_valid(SaveManager) and not SaveManager.last_load_error.is_empty():
+		_notice_lbl.text = SaveManager.last_load_error
+		_notice_lbl.visible = true
+		SaveManager.last_load_error = ""
 
 func _process(delta: float) -> void:
 	if _bg_camera and not bool(SettingsManager.get_setting("reduce_motion", false)):
@@ -103,7 +107,10 @@ func _build_ui() -> void:
 	UITheme.style_button(new_game_btn, not SaveManager.has_active_run(), 46.0)
 	new_game_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
-		_transition_and_call(func() -> void: GameManager.start_single_player_new())
+		if SaveManager.has_active_run():
+			_open_confirm_new_game()
+		else:
+			_transition_and_call(func() -> void: GameManager.start_single_player_new())
 	)
 	_primary_box.add_child(new_game_btn)
 
@@ -221,6 +228,52 @@ func _open_settings() -> void:
 		_refresh_continue_visibility()
 	)
 	_modal_layer.add_child(panel)
+	_modal_layer.visible = true
+
+func _open_confirm_new_game() -> void:
+	_clear_modal()
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(460, 200)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	card.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "OVERWRITE SAVED GAME?"
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	vb.add_child(hdr)
+
+	var body := Label.new()
+	body.text = "Starting a New Game will erase your current single-player progress. Unlocked endings remain recorded."
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	vb.add_child(body)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	vb.add_child(row)
+
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Cancel"
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UITheme.style_button(cancel_btn, false, 42.0)
+	cancel_btn.pressed.connect(_clear_modal)
+	row.add_child(cancel_btn)
+
+	var confirm_btn := Button.new()
+	confirm_btn.text = "Start New Game"
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UITheme.style_button(confirm_btn, true, 42.0)
+	confirm_btn.pressed.connect(func() -> void:
+		_clear_modal()
+		_transition_and_call(func() -> void: GameManager.start_single_player_new())
+	)
+	row.add_child(confirm_btn)
+
+	_modal_layer.add_child(card)
 	_modal_layer.visible = true
 
 func _open_lobby_modal(is_host_mode: bool) -> void:
