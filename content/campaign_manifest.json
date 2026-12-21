@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "status": "authored design; requires integration",
+  "chapters": [
+    {
+      "id": "lap_01_awakening",
+      "index": 1,
+      "title": "The Awakening",
+      "prerequisite_chapter": null,
+      "story_beats": [
+        "phone_warning",
+        "mirror_anomaly",
+        "register_order"
+      ],
+      "puzzle_id": "lap01_sequence",
+      "exit_flags": [
+        "fragment_f1",
+        "hatch_unlocked"
+      ]
+    },
+    {
+      "id": "lap_02_corridor",
+      "index": 2,
+      "title": "The Corridor",
+      "prerequisite_chapter": "lap_01_awakening",
+      "story_beats": [
+        "loop_variation",
+        "replayed_footsteps"
+      ],
+      "puzzle_id": "lap02_comparison",
+      "exit_flags": [
+        "corridor_verified"
+      ]
+    },
+    {
+      "id": "lap_03_observer",
+      "index": 3,
+      "title": "The Observer",
+      "prerequisite_chapter": "lap_02_corridor",
+      "story_beats": [
+        "reordered_recording"
+      ],
+      "puzzle_id": "lap03_timeline",
+      "exit_flags": [
+        "fragment_f2"
+      ]
+    },
+    {
+      "id": "lap_04_memories",
+      "index": 4,
+      "title": "Borrowed Memories",
+      "prerequisite_chapter": "lap_03_observer",
+      "story_beats": [
+        "memory_conflict"
+      ],
+      "puzzle_id": "lap04_provenance",
+      "exit_flags": [
+        "fragment_f3"
+      ]
+    },
+    {
+      "id": "lap_05_stranger",
+      "index": 5,
+      "title": "The Stranger",
+      "prerequisite_chapter": "lap_04_memories",
+      "story_beats": [
+        "mara_disclosure"
+      ],
+      "puzzle_id": "lap05_power",
+      "exit_flags": [
+        "power_restored"
+      ]
+    },
+    {
+      "id": "lap_06_reflection",
+      "index": 6,
+      "title": "The Reflection",
+      "prerequisite_chapter": "lap_05_stranger",
+      "story_beats": [
+        "double_replay"
+      ],
+      "puzzle_id": "lap06_pattern",
+      "exit_flags": [
+        "projection_verified"
+      ]
+    },
+    {
+      "id": "lap_07_files",
+      "index": 7,
+      "title": "The Missing Files",
+      "prerequisite_chapter": "lap_06_reflection",
+      "story_beats": [
+        "forged_identity"
+      ],
+      "puzzle_id": "lap07_identity",
+      "exit_flags": [
+        "fragment_f4"
+      ]
+    },
+    {
+      "id": "lap_08_betrayal",
+      "index": 8,
+      "title": "The Betrayal",
+      "prerequisite_chapter": "lap_07_files",
+      "story_beats": [
+        "gate_lock"
+      ],
+      "puzzle_id": "lap08_release",
+      "exit_flags": [
+        "maintenance_exit"
+      ]
+    },
+    {
+      "id": "lap_09_experiment",
+      "index": 9,
+      "title": "Experiment 017",
+      "prerequisite_chapter": "lap_08_betrayal",
+      "story_beats": [
+        "expired_consent"
+      ],
+      "puzzle_id": "lap09_corroboration",
+      "exit_flags": [
+        "fragment_f5"
+      ]
+    },
+    {
+      "id": "lap_10_collapse",
+      "index": 10,
+      "title": "Reality Collapse",
+      "prerequisite_chapter": "lap_09_experiment",
+      "story_beats": [
+        "overlay_shift"
+      ],
+      "puzzle_id": "lap10_anchors",
+      "exit_flags": [
+        "three_anchors_verified"
+      ]
+    },
+    {
+      "id": "lap_11_decision",
+      "index": 11,
+      "title": "The Final Decision",
+      "prerequisite_chapter": "lap_10_collapse",
+      "story_beats": [
+        "final_question"
+      ],
+      "puzzle_id": "lap11_authorization",
+      "exit_flags": [
+        "ending_choice_saved"
+      ]
+    },
+    {
+      "id": "lap_12_other_side",
+      "index": 12,
+      "title": "The Other Side",
+      "prerequisite_chapter": "lap_11_decision",
+      "story_beats": [
+        "ending_reveal"
+      ],
+      "puzzle_id": "lap12_final_seal",
+      "exit_flags": [
+        "ending_resolved"
+      ]
+    }
+  ]
+}

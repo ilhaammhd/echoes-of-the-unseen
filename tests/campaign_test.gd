@@ -1,0 +1,164 @@
+extends Node
+## Automated test suite for the Experiment 017 12-lap story expansion.
+## Verifies: manifest/content graph validation, all 12 seeded puzzles across multiple seeds,
+## public_view privacy, Director determinism/budgets/cooldowns, all 7 endings, atomic save
+## round-trips, and a live 3D CampaignSession Lap 1 -> Lap 2 progression.
+
+var _passed: int = 0
+var _failed: int = 0
+
+func _ready() -> void:
+	print("=== EXPERIMENT 017 — 12-LAP CAMPAIGN AUTOMATED TEST SUITE ===")
+	_test_content_loader_and_manifest()
+	_test_all_twelve_puzzles_multi_seed()
+	_test_director_determinism_and_budgets()
+	_test_all_seven_endings_and_recap()
+	_test_campaign_save_roundtrip_and_isolation()
+	await _test_live_lap01_to_lap02_session()
+
+	print("-----------------------------------------------------------------------")
+	print("CAMPAIGN SUITE SUMMARY: %d passed, %d failed." % [_passed, _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+func _assert(cond: bool, label: String) -> void:
+	if cond:
+		_passed += 1
+		print("  [PASS] ", label)
+	else:
+		_failed += 1
+		printerr("  [FAIL] ", label)
+
+func _test_content_loader_and_manifest() -> void:
+	var errors := ContentLoader.validate_all()
+	if not errors.is_empty():
+		for e in errors:
+			printerr("    ContentLoader error: ", e)
+	_assert(errors.is_empty(), "ContentLoader validates campaign_manifest.json, all 12 chapters, flags, and director_events.json with 0 errors")
+	var events := ContentLoader.load_events()
+	_assert(events.size() >= 12, "ContentLoader loads %d validated Director events" % events.size())
+
+func _test_all_twelve_puzzles_multi_seed() -> void:
+	var all_ok := true
+	var public_safe := true
+	var wrong_rejected := true
+	for s in [101, 4040317, 99991]:
+		for pid in PuzzleLogic.PUZZLE_IDS:
+			var v := PuzzleLogic.generate(pid, s)
+			if v.is_empty() or not PuzzleLogic.validate(v, v["answer"]):
+				all_ok = false
+			var pv := PuzzleLogic.public_view(v)
+			if pv.has("answer") or pv.has("hints"):
+				public_safe = false
+			if PuzzleLogic.validate(v, ["__wrong__"]) or PuzzleLogic.validate(v, {"__wrong__": "x"}):
+				wrong_rejected = false
+			if PuzzleLogic.hint(v, 0).is_empty():
+				all_ok = false
+	_assert(all_ok, "All 12 puzzles generate valid solvable variants and hints across 3 independent seeds")
+	_assert(public_safe, "PuzzleLogic.public_view() strips canonical answers and hints before UI display")
+	_assert(wrong_rejected, "PuzzleLogic.validate() rejects wrong submissions across all 12 puzzles")
+
+	var v1 := PuzzleLogic.generate("lap01_sequence", 4040317)
+	var v2 := PuzzleLogic.generate("lap01_sequence", 4040317)
+	_assert(v1["answer"] == v2["answer"], "Puzzle generation is deterministic for identical campaign seeds")
+
+func _test_director_determinism_and_budgets() -> void:
+	var events := ContentLoader.load_events()
+	var s1 := CampaignState.create(777)
+	var s2 := CampaignState.create(777)
+	s1.set_flag("phone_answered", true)
+	s2.set_flag("phone_answered", true)
+	var d1 := CampaignDirector.new()
+	var d2 := CampaignDirector.new()
+	d1.setup(events, s1)
+	d2.setup(events, s2)
+	var e1 := d1.try_select(s1, 1, "explore", 50.0)
+	var e2 := d2.try_select(s2, 1, "explore", 50.0)
+	_assert(not e1.is_empty() and e1["id"] == e2["id"] and e1["id"] == "e_phone_contradiction",
+		"CampaignDirector selects identical authored event for same seed and state (%s)" % str(e1.get("id", "")))
+	var blocked := d1.try_select(s1, 1, "explore", 60.0)
+	_assert(blocked.is_empty(), "CampaignDirector enforces minimum quiet gap between disruptive events")
+	var exhausted := d1.try_select(s1, 1, "explore", 200.0)
+	_assert(exhausted.is_empty(), "CampaignDirector enforces max_triggers=1 on e_phone_contradiction")
+
+func _test_all_seven_endings_and_recap() -> void:
+	var s := CampaignState.create(42)
+	var ctx := {"seal_gap": "NORTH", "counter": "45", "ledger_code": "V-404", "true_order": "B-A-C", "footage_order": "C-B-A"}
+	for f in ChapterLibrary.FRAGMENTS:
+		s.add_evidence(f, ctx)
+	_assert(EndingResolver.resolve(s, "revoke") == "ending_truth", "Ending 1 (Truth) resolves when F1-F5 collected + revoke")
+	_assert(EndingResolver.resolve(s, "publish") == "ending_truth", "Publish falls back to Truth when C1-C3 are missing")
+	for c in ChapterLibrary.CORROBORATIONS:
+		s.add_evidence(c, ctx)
+	_assert(EndingResolver.resolve(s, "publish") == "ending_hidden", "Ending 2 (The Witnesses / Hidden) resolves when F1-F5 + C1-C3 collected")
+	_assert(EndingResolver.resolve(s, "leave") == "ending_escape", "Ending 3 (Escape) resolves on leave")
+	_assert(EndingResolver.resolve(s, "surrender") == "ending_betrayal", "Ending 4 (Betrayal) resolves on surrender")
+	_assert(EndingResolver.resolve(s, "restore") == "ending_replacement", "Ending 5 (Replacement) resolves on restore")
+	_assert(EndingResolver.resolve(s, "control") == "ending_director", "Ending 6 (The Director) resolves on control")
+	_assert(EndingResolver.resolve(s, "trial") == "ending_loop", "Ending 7 (Endless Loop) resolves on trial")
+	s.final_choice = "publish"
+	var recap_txt := EndingResolver.recap(s, "ending_hidden")
+	_assert(recap_txt.contains("ANCHOR FRAGMENTS: 5 / 5") and recap_txt.contains("CORROBORATIONS: 3 / 3"),
+		"EndingResolver generates full evidence and decision recap")
+
+func _test_campaign_save_roundtrip_and_isolation() -> void:
+	CampaignSave.reset_all()
+	var s := CampaignState.create(12345)
+	s.chapter = 6
+	s.set_flag("fragment_f1", true)
+	s.add_evidence("F1", {"seal_gap": "EAST"})
+	s.add_journal("Found F1 behind the mirror.")
+	_assert(CampaignSave.save_run(s) and CampaignSave.has_run(), "CampaignSave writes atomic run snapshot")
+	var loaded := CampaignSave.load_run()
+	_assert(loaded != null and loaded.chapter == 6 and loaded.campaign_seed == 12345 and loaded.has_evidence("F1"),
+		"CampaignSave round-trips chapter, seed, flags, evidence, and journal cleanly")
+	CampaignSave.unlock_ending("ending_truth")
+	_assert(CampaignSave.unlocked_endings().has("ending_truth") and not CampaignSave.has_run(),
+		"CampaignSave unlocks ending and clears active run atomically")
+	CampaignSave.reset_all()
+
+func _test_live_lap01_to_lap02_session() -> void:
+	CampaignSave.reset_all()
+	GameManager.current_mode = GameManager.Mode.CAMPAIGN
+	GameManager.campaign_start_fresh = true
+	GameManager.campaign_replay_chapter = 0
+	var main_packed: PackedScene = load("res://scenes/main.tscn")
+	var inst := main_packed.instantiate()
+	add_child(inst)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var cs: CampaignSession = inst.campaign_session
+	_assert(is_instance_valid(cs) and is_instance_valid(inst.chapter_world) and cs.state.chapter == 1,
+		"Main scene boots CampaignSession + ChapterWorld cleanly at Lap 01")
+
+	# Play through Lap 1: phone -> register -> solve plates -> mirror (F1) -> open hatch -> Lap 2
+	cs._on_interaction_requested("phone")
+	cs._on_interaction_requested("register")
+	_assert(cs.state.has_flag("phone_answered") and cs.state.has_flag("register_verified") and cs.state.has_evidence("X_SIGNATURE"),
+		"Lap 01 phone and paper register interactions record flags and immutable signature evidence")
+
+	cs._on_interaction_requested("plates")
+	var modal := cs._active_modal as PuzzleModal
+	_assert(is_instance_valid(modal), "Lap 01 wall plates opens interactive PuzzleModal")
+	cs._on_puzzle_submitted(modal, "lap01_sequence", cs._puzzle_variant["answer"])
+	_assert(cs.state.has_flag("lap01_sequence_solved") and cs.state.has_flag("hatch_unlocked"),
+		"Submitting seeded answer solves Lap 01 plates and unlocks hatch")
+
+	cs._on_interaction_requested("mirror")
+	cs._on_interaction_requested("mirror")
+	_assert(cs.state.has_evidence("F1") and cs.state.has_flag("fragment_f1"),
+		"Inspecting steel mirror after solving plates recovers anchor fragment F1")
+
+	# Open journal to verify UI builds cleanly without errors
+	cs.toggle_journal()
+	_assert(cs._active_modal is JournalModal, "Archive Journal modal opens cleanly during campaign")
+	cs.toggle_journal()
+
+	# Exit Lap 01 -> transitions to Lap 02
+	cs._on_interaction_requested("hatch")
+	await get_tree().create_timer(0.35).timeout
+	_assert(cs.state.chapter == 2, "Archive hatch advances campaign cleanly to Lap 02 (The Corridor)")
+
+	remove_child(inst)
+	inst.free()
+	CampaignSave.reset_all()

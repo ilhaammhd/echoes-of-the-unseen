@@ -84,6 +84,12 @@ func _on_settings_changed(_cat: String) -> void:
 
 func set_multiplayer_enabled(enabled: bool) -> void:
 	if mp_btn:
+		mp_btn.text = "ROLE & VOTE"
+		mp_btn.visible = enabled
+
+func set_drawer_button(label_text: String, enabled: bool) -> void:
+	if mp_btn:
+		mp_btn.text = label_text
 		mp_btn.visible = enabled
 
 func set_input_blocked(blocked: bool) -> void:

@@ -5,7 +5,8 @@ extends Node
 enum Mode {
 	NONE = 0,
 	SINGLE_PLAYER = 1,
-	MULTIPLAYER = 2
+	MULTIPLAYER = 2,
+	CAMPAIGN = 3
 }
 
 signal mode_changed(new_mode: int)
@@ -15,8 +16,39 @@ const GAME_SCENE := "res://scenes/main.tscn"
 
 var current_mode: int = Mode.NONE
 var sp_start_fresh: bool = true
+var campaign_start_fresh: bool = true
+var campaign_replay_chapter: int = 0
 ## Message shown once on the main menu (e.g. why a session ended).
 var last_abort_reason: String = ""
+
+func start_campaign_new() -> void:
+	_ensure_disconnected_from_multiplayer()
+	CampaignSave.clear_run()
+	current_mode = Mode.CAMPAIGN
+	campaign_start_fresh = true
+	campaign_replay_chapter = 0
+	last_abort_reason = ""
+	_change_scene(GAME_SCENE)
+
+func start_campaign_continue() -> bool:
+	if not CampaignSave.has_run():
+		last_abort_reason = "No saved Experiment 017 campaign was found."
+		return false
+	_ensure_disconnected_from_multiplayer()
+	current_mode = Mode.CAMPAIGN
+	campaign_start_fresh = false
+	campaign_replay_chapter = 0
+	last_abort_reason = ""
+	_change_scene(GAME_SCENE)
+	return true
+
+func start_campaign_chapter_replay(chapter_index: int) -> void:
+	_ensure_disconnected_from_multiplayer()
+	current_mode = Mode.CAMPAIGN
+	campaign_start_fresh = true
+	campaign_replay_chapter = clampi(chapter_index, 1, ChapterLibrary.chapters().size())
+	last_abort_reason = ""
+	_change_scene(GAME_SCENE)
 
 func start_single_player_new() -> void:
 	_ensure_disconnected_from_multiplayer()

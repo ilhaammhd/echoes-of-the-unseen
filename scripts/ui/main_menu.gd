@@ -113,9 +113,18 @@ func _build_ui() -> void:
 	_primary_box.add_theme_constant_override("separation", 10)
 	outer.add_child(_primary_box)
 
+	var campaign_btn := Button.new()
+	campaign_btn.text = "Experiment 017 (12-Lap Story)"
+	UITheme.style_button(campaign_btn, true, 46.0)
+	campaign_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_campaign_menu()
+	)
+	_primary_box.add_child(campaign_btn)
+
 	var new_game_btn := Button.new()
 	new_game_btn.text = "New Game"
-	UITheme.style_button(new_game_btn, not SaveManager.has_active_run(), 46.0)
+	UITheme.style_button(new_game_btn, false, 44.0)
 	new_game_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		if SaveManager.has_active_run():
@@ -302,6 +311,91 @@ func _open_lobby_modal(is_host_mode: bool) -> void:
 		_transition_and_call(func() -> void: GameManager.enter_multiplayer_match())
 	)
 	_modal_layer.add_child(lobby)
+	_modal_layer.visible = true
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = false
+
+func _open_campaign_menu() -> void:
+	_clear_modal()
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(560, 360)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var hdr := Label.new()
+	hdr.text = "EXPERIMENT 017 — 12-LAP CAMPAIGN"
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	top.add_child(hdr)
+
+	var back := Button.new()
+	back.text = "Back"
+	UITheme.style_button(back, false, 36.0)
+	back.pressed.connect(_clear_modal)
+	top.add_child(back)
+
+	var endings := CampaignSave.unlocked_endings()
+	var info := Label.new()
+	info.text = "Offline first-person deduction thriller. 12 laps, seeded puzzles, immutable evidence journal, 7 endings (%d/7 unlocked)." % endings.size()
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 13)
+	info.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	vb.add_child(info)
+
+	if CampaignSave.has_run():
+		var saved := CampaignSave.load_run()
+		var lap_idx := saved.chapter if saved != null else 1
+		var cont := Button.new()
+		cont.text = "Continue Campaign (Lap %02d / 12)" % lap_idx
+		UITheme.style_button(cont, true, 46.0)
+		cont.pressed.connect(func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_clear_modal()
+			_transition_and_call(func() -> void: GameManager.start_campaign_continue())
+		)
+		vb.add_child(cont)
+
+	var start_new := Button.new()
+	start_new.text = "New Campaign (Lap 01 — The Awakening)"
+	UITheme.style_button(start_new, not CampaignSave.has_run(), 46.0)
+	start_new.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_clear_modal()
+		_transition_and_call(func() -> void: GameManager.start_campaign_new())
+	)
+	vb.add_child(start_new)
+
+	if not endings.is_empty():
+		var rep_lbl := Label.new()
+		rep_lbl.text = "CHAPTER REPLAY (NON-CANONICAL):"
+		rep_lbl.add_theme_font_size_override("font_size", 12)
+		rep_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+		vb.add_child(rep_lbl)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		vb.add_child(row)
+		var picker := OptionButton.new()
+		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for ch in ChapterLibrary.chapters():
+			picker.add_item("Lap %02d — %s" % [int(ch["index"]), str(ch["title"])], int(ch["index"]))
+		row.add_child(picker)
+		var go := Button.new()
+		go.text = "Replay Lap"
+		UITheme.style_button(go, false, 40.0)
+		go.pressed.connect(func() -> void:
+			var idx := picker.get_selected_id()
+			_clear_modal()
+			_transition_and_call(func() -> void: GameManager.start_campaign_chapter_replay(idx))
+		)
+		row.add_child(go)
+
+	_modal_layer.add_child(card)
 	_modal_layer.visible = true
 	if is_instance_valid(_menu_card):
 		_menu_card.visible = false
