@@ -76,7 +76,14 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 		var pos := _vec3(p[1])
 		var size := _vec3(p[2])
 		var col := _col(p[3])
-		if transparent_names.has(pname):
+		if pname in ["ClockA", "ClockB"]:
+			var dial := Sprite3D.new()
+			dial.texture = preload("res://assets/evidence/clock_0317.png")
+			dial.pixel_size = 0.55 / 512.0
+			dial.position = pos + Vector3(-signf(pos.x) * 0.05, 0, 0)
+			dial.rotation.y = -signf(pos.x) * PI / 2
+			_chapter_root.add_child(dial)
+		elif transparent_names.has(pname):
 			var gmat := StandardMaterial3D.new()
 			gmat.albedo_color = Color(col.r, col.g, col.b, 0.26)
 			gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -118,6 +125,30 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	for it in ch.get("interactables", []):
 		var body := _make_interactable(_chapter_root, it)
 		_interactables[str(it["id"])] = body
+		if it["id"] == "mirror":
+			var reflection := preload("res://scripts/world/live_mirror.gd").new()
+			reflection.position.z = 0.037
+			body.add_child(reflection)
+			reflection.setup(Vector2(0.94, 1.34))
+		elif it["id"] == "photo":
+			var photo_label := body.get_node("ObjectLabel") as Label3D
+			photo_label.position.x = -signf(body.position.x) * 0.30
+			var print_face := Sprite3D.new()
+			print_face.texture = preload("res://assets/evidence/north_corridor.jpg") if int(ch["index"]) == 2 else preload("res://assets/intro/shot_02_mara_archive.jpg")
+			print_face.pixel_size = float(it["size"][2]) * 0.94 / print_face.texture.get_width()
+			print_face.rotation.y = -signf(body.position.x) * PI / 2
+			print_face.position.x = -signf(body.position.x) * 0.04
+			body.add_child(print_face)
+		elif it["id"] == "glass":
+			var surface := body.get_meta("base_material") as StandardMaterial3D
+			surface.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			surface.albedo_color = Color(0.40, 0.58, 0.63, 0.18)
+			var symbols := Label3D.new()
+			symbols.text = str(ctx.get("reflection_pattern", "")).replace(" ", "   ")
+			symbols.font_size = 28
+			symbols.pixel_size = 0.002
+			symbols.position.z = 0.065
+			body.add_child(symbols)
 		if bool(it.get("ringing", false)):
 			_phone_audio = AudioStreamPlayer3D.new()
 			_phone_audio.name = "PhoneAudio3D"
@@ -344,6 +375,7 @@ func _make_interactable(parent: Node3D, it: Dictionary) -> StaticBody3D:
 
 	# Clean floating object label so players can immediately recognize interactables in 3D space
 	var name_tag := Label3D.new()
+	name_tag.name = "ObjectLabel"
 	name_tag.text = str(it.get("name", "")).to_upper()
 	name_tag.position = Vector3(0.0, size.y * 0.5 + 0.22, 0.0)
 	name_tag.pixel_size = 0.0026

@@ -116,18 +116,12 @@ static func build_room(parent: Node3D) -> Dictionary:
 	var mirror_body := _make_interactable(root, "Tarnished Mirror", Vector3(-2.75, 1.48, -4.85), Vector3(1.40, 1.92, 0.09), Color(0.065, 0.048, 0.034), "mirror", "LOOK IN MIRROR")
 	_tbox(mirror_body, "MirrorTrimTop", Vector3(0, 0.94, 0.04), Vector3(1.44, 0.06, 0.04), mat_brass, false)
 	_tbox(mirror_body, "MirrorTrimBot", Vector3(0, -0.94, 0.04), Vector3(1.44, 0.06, 0.04), mat_brass, false)
-	var mirror_glass := MeshInstance3D.new()
-	mirror_glass.name = "MirrorSurface"
-	var plane_box := BoxMesh.new()
-	plane_box.size = Vector3(1.18, 1.70, 0.02)
-	mirror_glass.mesh = plane_box
-	mirror_glass.position = Vector3(0, 0, 0.046)
-	var mirror_shader_mat := ShaderMaterial.new()
-	mirror_shader_mat.shader = MIRROR_SHADER
-	mirror_glass.material_override = mirror_shader_mat
+	var mirror_glass := preload("res://scripts/world/live_mirror.gd").new()
+	mirror_glass.position.z = 0.056
 	mirror_body.add_child(mirror_glass)
+	mirror_glass.setup(Vector2(1.18, 1.70))
 	refs["mirror_body"] = mirror_body
-	refs["mirror_material"] = mirror_shader_mat
+	refs["mirror_material"] = mirror_glass.silver
 	refs["interactables"]["mirror"] = mirror_body
 
 	# --- WRITING DESK & WARM BANKER LAMP ---
@@ -214,8 +208,12 @@ static func build_room(parent: Node3D) -> Dictionary:
 
 	# --- 7. WALL PENDULUM CLOCK ("clock") ---
 	var clock_body := _make_interactable_mat(root, "Stopped Wall Clock", Vector3(4.82, 1.72, 0.6), Vector3(0.16, 1.18, 0.54), mat_walnut.duplicate(), "clock", "EXAMINE CLOCK")
-	var clock_mat := _textured_mat("clock_face", Color(1, 1, 1), 0.55, Vector3.ONE)
-	_tbox(clock_body, "ClockFace", Vector3(-0.086, 0.26, 0.0), Vector3(0.02, 0.40, 0.40), clock_mat, false)
+	var dial := Sprite3D.new()
+	dial.texture = preload("res://assets/evidence/clock_blank.png")
+	dial.pixel_size = 0.42 / 512.0
+	dial.rotation.y = -PI / 2
+	dial.position = Vector3(-0.096, 0.26, 0)
+	clock_body.add_child(dial)
 	var hour_pivot := Node3D.new()
 	hour_pivot.name = "HourPivot"
 	hour_pivot.position = Vector3(-0.102, 0.26, 0.0)
