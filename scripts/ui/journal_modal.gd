@@ -17,7 +17,7 @@ func setup(state: CampaignState, current_objective: String) -> void:
 	var top := HBoxContainer.new()
 	vb.add_child(top)
 	var hdr := Label.new()
-	hdr.text = "ARCHIVE JOURNAL  |  LAP %02d / 12  |  FRAGMENTS %d/5  |  CORROBORATIONS %d/3" % [
+	hdr.text = "CASE FILE  |  ECHO %02d / 12  |  CLUES %d/5  |  CORROBORATIONS %d/3" % [
 		state.chapter, state.fragment_count(), state.corroboration_count()
 	]
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -71,7 +71,7 @@ func setup(state: CampaignState, current_objective: String) -> void:
 			t.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI if bool(e.get("echo", false)) else UITheme.COL_TEXT)
 			cvb.add_child(t)
 			var meta := Label.new()
-			meta.text = "Lap %02d  |  Source: %s  |  Issuer: %s  |  Serial: %s" % [
+			meta.text = "Echo %02d  |  Source: %s  |  Issuer: %s  |  Serial: %s" % [
 				int(e.get("chapter", 1)), str(e.get("source_type", "")), str(e.get("issuer", "")), str(e.get("serial", ""))
 			]
 			meta.add_theme_font_size_override("font_size", 11)
@@ -83,9 +83,9 @@ func setup(state: CampaignState, current_objective: String) -> void:
 			p.add_theme_font_size_override("font_size", 13)
 			cvb.add_child(p)
 
-	# Tab 2: Journal Log
+	# Tab 2: Case File Notes
 	var j_scroll := ScrollContainer.new()
-	j_scroll.name = "Journal Log (%d)" % state.journal.size()
+	j_scroll.name = "Case Notes (%d)" % state.journal.size()
 	tabs.add_child(j_scroll)
 	var j_vb := VBoxContainer.new()
 	j_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -100,7 +100,7 @@ func setup(state: CampaignState, current_objective: String) -> void:
 		for i in range(state.journal.size() - 1, -1, -1):
 			var item: Dictionary = state.journal[i]
 			var jl := Label.new()
-			jl.text = "[Lap %02d]  %s" % [int(item.get("chapter", 1)), str(item.get("text", ""))]
+			jl.text = "[Echo %02d]  %s" % [int(item.get("chapter", 1)), str(item.get("text", ""))]
 			jl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			jl.add_theme_font_size_override("font_size", 13)
 			j_vb.add_child(jl)

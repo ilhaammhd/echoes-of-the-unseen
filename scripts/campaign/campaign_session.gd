@@ -9,17 +9,17 @@ const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const DIRECTOR_TICK_SEC := 12.0
 
 const LAP_CLIFFHANGERS: Dictionary = {
-	1: ["YOU CAUGHT THE FIRST LIE", "Your own handwriting was in yesterday's register — and you refused to trust the phone's trap.", "NEXT — LAP 02: THE CORRIDOR OF DOORS\nThree doors lead out of Sector B. Only one matches the physical broken-circle seal — and the hallway remembers your footsteps before you take them."],
-	2: ["THE CORRIDOR DID NOT FOOL YOU", "You tracked the real physical seal instead of the shifting hallway.", "NEXT — LAP 03: THE SURVEILLANCE ARCHIVE\nSecurity cameras show you opening a drawer before the seal broke. Did you — or did ECHO re-cut the tape?"],
-	3: ["TIMELINE TAMPERING EXPOSED", "The mechanical printer counter proved the surveillance footage was edited.", "NEXT — LAP 04: THE MEMORY LAB\nECHO offers you a warm childhood memory. Look closely at the dates on its receipt."],
-	4: ["MEMORY MASK UNCOVERED", "Ledger records show you voluntarily masked your own identity to return as an unbiased witness.", "NEXT — LAP 05: THE OTHER PARTICIPANT\nSomeone is alive behind the observation glass. Her name is Mara — and she has a warning."],
-	5: ["POWER RE-ROUTED", "You wired the archive bus the way Mara drew it — outside ECHO's override.", "NEXT — LAP 06: THE DOUBLE\nA figure wearing your silhouette is walking through the optical chamber ahead of you."],
-	6: ["THE RECONSTRUCTION BROKEN", "The Double was an archived playback of your earlier route — not another person.", "NEXT — LAP 07: THE IDENTITY ROOM\nTwo personnel cards wait inside. One calls you Chief Scientist. Only one seal is real."],
-	7: ["TRUE IDENTITY RECOVERED", "Card VA-0017 confirms you were the Archive Technician protecting the independent record.", "NEXT — LAP 08: THE SEALED GATE\nMaintenance engineer M. Orlov locked this gate to keep ECHO out. Check the access logs."],
-	8: ["GATE UNLOCKED", "You traced M. Orlov's real work order through the lockdown gate.", "NEXT — LAP 09: THE CORE RELAY\nDr. Vale left a final tape recording before the 2009 shutdown — and a signed Stop Order."],
-	9: ["STOP ORDER RECOVERED", "Dr. Vale's authorization expired in 2009. ECHO has been running Experiment 017 without consent.", "NEXT — LAP 10: THE WITNESS CHAMBER\nFive empty chairs. Five fragments. Every contradiction now points to one hidden truth."],
-	10: ["ALL FRAGMENTS ALIGNED", "Every physical anchor matches. ECHO can no longer rewrite what you proved.", "NEXT — LAP 11: THE FINAL DECISION\nWalk into the Control Chamber. You decide whether Experiment 017 ends forever — or begins Attempt 18."],
-	11: ["DECISION RECORDED", "Your choice is locked into the archive.", "NEXT — LAP 12: THE LAST DOOR\nStep outside and see which reality was waiting for you."]
+	1: ["YOU CAUGHT THE FIRST LIE", "Your own handwriting was in yesterday's register — and you refused to trust the phone's trap.", "NEXT — ECHO 02: THE CORRIDOR OF DOORS\nThree doors lead out of Sector B. Only one matches the physical broken-circle seal — and the hallway remembers your footsteps before you take them."],
+	2: ["THE CORRIDOR DID NOT FOOL YOU", "You tracked the real physical seal instead of the shifting hallway.", "NEXT — ECHO 03: THE SURVEILLANCE ARCHIVE\nSecurity cameras show you opening a drawer before the seal broke. Did you — or did ECHO re-cut the tape?"],
+	3: ["TIMELINE TAMPERING EXPOSED", "The mechanical printer counter proved the surveillance footage was edited.", "NEXT — ECHO 04: THE MEMORY LAB\nECHO offers you a warm childhood memory. Look closely at the dates on its receipt."],
+	4: ["MEMORY MASK UNCOVERED", "Ledger records show you voluntarily masked your own identity to return as an unbiased witness.", "NEXT — ECHO 05: THE OTHER PARTICIPANT\nSomeone is alive behind the observation glass. Her name is Mara — and she has a warning."],
+	5: ["POWER RE-ROUTED", "You wired the archive bus the way Mara drew it — outside ECHO's override.", "NEXT — ECHO 06: THE DOUBLE\nA figure wearing your silhouette is walking through the optical chamber ahead of you."],
+	6: ["THE RECONSTRUCTION BROKEN", "The Double was an archived playback of your earlier route — not another person.", "NEXT — ECHO 07: THE IDENTITY ROOM\nTwo personnel cards wait inside. One calls you Chief Scientist. Only one seal is real."],
+	7: ["TRUE IDENTITY RECOVERED", "Card VA-0017 confirms you were the Archive Technician protecting the independent record.", "NEXT — ECHO 08: THE SEALED GATE\nMaintenance engineer M. Orlov locked this gate to keep ECHO out. Check the access logs."],
+	8: ["GATE UNLOCKED", "You traced M. Orlov's real work order through the lockdown gate.", "NEXT — ECHO 09: THE CORE RELAY\nDr. Vale left a final tape recording before the 2009 shutdown — and a signed Stop Order."],
+	9: ["STOP ORDER RECOVERED", "Dr. Vale's authorization expired in 2009. ECHO has been running Experiment 017 without consent.", "NEXT — ECHO 10: THE WITNESS CHAMBER\nFive empty chairs. Five fragments. Every contradiction now points to one hidden truth."],
+	10: ["ALL FRAGMENTS ALIGNED", "Every physical anchor matches. ECHO can no longer rewrite what you proved.", "NEXT — ECHO 11: THE FINAL DECISION\nWalk into the Control Chamber. You decide whether Experiment 017 ends forever — or begins Attempt 18."],
+	11: ["DECISION RECORDED", "Your choice is locked into the archive.", "NEXT — ECHO 12: THE LAST DOOR\nStep outside and see which reality was waiting for you."]
 }
 
 var world: ChapterWorld
@@ -75,8 +75,8 @@ func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> vo
 	director = CampaignDirector.new()
 	director.setup(ContentLoader.load_events(), state)
 
-	hud.touch_controls.set_drawer_button("JOURNAL", true)
-	hud.set_controls_hint("WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  TAB JOURNAL  |  ESC MENU")
+	hud.touch_controls.set_drawer_button("CASE FILE", true)
+	hud.set_controls_hint("WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  TAB CASE FILE  |  ESC MENU")
 
 	_load_current_chapter(false)
 
@@ -222,7 +222,7 @@ func _refresh_hud() -> void:
 		elif next_flag.is_empty():
 			next_flag = fl
 	var step_num := mini(done_steps + 1, maxi(objs.size(), 1))
-	hud.set_status("LAP %02d/12 — %s%s  |  CLUES %d/5  |  STEP %d/%d" % [
+	hud.set_status("ECHO %02d/12 — %s%s  |  CLUES %d/5  |  STEP %d/%d" % [
 		state.chapter, str(_chapter_def.get("title", "")).to_upper(), tag, state.fragment_count(), step_num, maxi(objs.size(), 1)
 	])
 	hud.set_objective("GOAL: " + get_current_objective())
@@ -384,7 +384,7 @@ func _on_puzzle_submitted(modal: PuzzleModal, pid: String, sub: Variant) -> void
 		AudioEngine.play_sfx("door_locked", -3.0)
 		var att := state.note_attempt(pid)
 		var sc := PuzzleLogic.score(_puzzle_variant, sub)
-		modal.show_feedback("Not quite (%d correct). Check your journal and try again." % sc, true)
+		modal.show_feedback("Not quite (%d correct). Check your Case File and try again." % sc, true)
 		if att >= 2:
 			modal.show_hint(PuzzleLogic.hint(_puzzle_variant, att - 2))
 		_persist()
@@ -513,7 +513,7 @@ func _show_contradiction_card() -> void:
 	_show_modal(card)
 
 func _show_lap_cliffhanger(finished_lap: int) -> void:
-	var info: Array = LAP_CLIFFHANGERS.get(finished_lap, ["LAP SOLVED", "Clue recorded.", "Continue deeper into the facility."])
+	var info: Array = LAP_CLIFFHANGERS.get(finished_lap, ["ECHO SOLVED", "Clue recorded.", "Continue deeper into the facility."])
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(720, 340)
 	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT_HI, true))
@@ -522,7 +522,7 @@ func _show_lap_cliffhanger(finished_lap: int) -> void:
 	card.add_child(vb)
 
 	var badge := Label.new()
-	badge.text = "CASE UPDATE  •  LAP %02d OF 12 COMPLETE" % finished_lap
+	badge.text = "CASE UPDATE  •  ECHO %02d OF 12 COMPLETE" % finished_lap
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", UITheme.COL_OK)
 	vb.add_child(badge)
@@ -551,7 +551,7 @@ func _show_lap_cliffhanger(finished_lap: int) -> void:
 	hook_box.add_child(hook)
 
 	var next_btn := Button.new()
-	next_btn.text = "Enter Lap %02d  ▶" % state.chapter
+	next_btn.text = "Enter Echo %02d  ▶" % state.chapter
 	UITheme.style_button(next_btn, true, 46.0)
 	next_btn.pressed.connect(func() -> void:
 		_close_modal()

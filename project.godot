@@ -12,7 +12,7 @@ config_version=5
 
 config/name="ECHOES OF THE UNSEEN"
 config/description="First-person mystery & deduction thriller with offline single-player Director and local Wi-Fi ENet deception multiplayer."
-config/version="2.7.0"
+config/version="2.8.0"
 config/quit_on_go_back=false
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")

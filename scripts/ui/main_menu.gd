@@ -160,9 +160,9 @@ func _build_ui() -> void:
 	var campaign_btn := Button.new()
 	var camp_run := CampaignSave.load_run() if CampaignSave.has_run() else null
 	if camp_run != null:
-		campaign_btn.text = "Continue Experiment 017  (Lap %02d/12)" % clampi(camp_run.chapter, 1, 12)
+		campaign_btn.text = "Continue Experiment 017  (Echo %02d/12)" % clampi(camp_run.chapter, 1, 12)
 	else:
-		campaign_btn.text = "Experiment 017  —  12-Lap Story Campaign"
+		campaign_btn.text = "Experiment 017  —  12-Echo Story Campaign"
 	UITheme.style_frameless_menu_button(campaign_btn, true, 48.0)
 	campaign_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
@@ -402,7 +402,7 @@ func _open_campaign_menu() -> void:
 	var top := HBoxContainer.new()
 	vb.add_child(top)
 	var hdr := Label.new()
-	hdr.text = "EXPERIMENT 017 — 12-LAP CAMPAIGN"
+	hdr.text = "EXPERIMENT 017 — 12-ECHO CAMPAIGN"
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_theme_font_size_override("font_size", 18)
 	hdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
@@ -416,7 +416,7 @@ func _open_campaign_menu() -> void:
 
 	var endings := CampaignSave.unlocked_endings()
 	var info := Label.new()
-	info.text = "Offline first-person deduction thriller. 12 laps, seeded puzzles, immutable evidence journal, 7 endings (%d/7 unlocked)." % endings.size()
+	info.text = "Offline first-person deduction thriller. 12 Echoes, seeded puzzles, immutable Case File, 7 endings (%d/7 unlocked)." % endings.size()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", UITheme.COL_MUTED)
@@ -426,7 +426,7 @@ func _open_campaign_menu() -> void:
 		var saved := CampaignSave.load_run()
 		var lap_idx := saved.chapter if saved != null else 1
 		var cont := Button.new()
-		cont.text = "Continue Campaign (Lap %02d / 12)" % lap_idx
+		cont.text = "Continue Campaign (Echo %02d / 12)" % lap_idx
 		UITheme.style_button(cont, true, 46.0)
 		cont.pressed.connect(func() -> void:
 			AudioEngine.play_sfx("ui_click", -5.0)
@@ -436,7 +436,7 @@ func _open_campaign_menu() -> void:
 		vb.add_child(cont)
 
 	var start_new := Button.new()
-	start_new.text = "New Campaign (Lap 01 — The Awakening)"
+	start_new.text = "New Campaign (Echo 01 — The Awakening)"
 	UITheme.style_button(start_new, not CampaignSave.has_run(), 46.0)
 	start_new.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
@@ -447,7 +447,7 @@ func _open_campaign_menu() -> void:
 
 	if not endings.is_empty():
 		var rep_lbl := Label.new()
-		rep_lbl.text = "CHAPTER REPLAY (NON-CANONICAL):"
+		rep_lbl.text = "ECHO REPLAY (NON-CANONICAL):"
 		rep_lbl.add_theme_font_size_override("font_size", 12)
 		rep_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
 		vb.add_child(rep_lbl)
@@ -458,10 +458,10 @@ func _open_campaign_menu() -> void:
 		var picker := OptionButton.new()
 		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for ch in ChapterLibrary.chapters():
-			picker.add_item("Lap %02d — %s" % [int(ch["index"]), str(ch["title"])], int(ch["index"]))
+			picker.add_item("Echo %02d — %s" % [int(ch["index"]), str(ch["title"])], int(ch["index"]))
 		row.add_child(picker)
 		var go := Button.new()
-		go.text = "Replay Lap"
+		go.text = "Replay Echo"
 		UITheme.style_button(go, false, 40.0)
 		go.pressed.connect(func() -> void:
 			var idx := picker.get_selected_id()
@@ -508,11 +508,11 @@ func _open_how_to_play() -> void:
 
 	var steps: Array[Array] = [
 		["1. EXPLORE & LISTEN",
-		"• Android: Drag the left thumbstick to walk, drag the right side of the screen to look around, aim the center dot at any object, and tap the red action button.\n• PC: WASD to move, Mouse to look, E to interact, Tab for Journal, Esc for Menu.\n• Phones, radios, intercoms, and speakers answer back with spoken voice clues."],
-		["2. VERIFY IN YOUR JOURNAL",
-		"• Do not blindly trust the first voice or any red [ECHO LABEL] screen — machines can reorder footage or suggest wrong codes.\n• Open JOURNAL (top-right button or Tab) to compare claims against physical anchors: embossed notches, broken-circle seals, mechanical printer counters, and paper registers."],
+		"• Android: Drag the left thumbstick to walk, drag the right side of the screen to look around, aim the center dot at any object, and tap the red action button.\n• PC: WASD to move, Mouse to look, E to interact, Tab for Case File, Esc for Menu.\n• Phones, radios, intercoms, and speakers answer back with spoken voice clues."],
+		["2. VERIFY IN YOUR CASE FILE",
+		"• Do not blindly trust the first voice or any red [ECHO LABEL] screen — machines can reorder footage or suggest wrong codes.\n• Open CASE FILE (top-right button or Tab) to compare claims against physical anchors: embossed notches, broken-circle seals, mechanical printer counters, and paper registers."],
 		["3. SOLVE & DECIDE (SOLO OR LOCAL WI-FI)",
-		"• Solo (Experiment 017): Solve 12 escalating mystery laps and choose from 7 endings. If stuck, tap 'Request Hint' inside any puzzle.\n• Multiplayer (2–5 Friends on Same Wi-Fi): Host a room, share your local IP, compare conflicting observations on the shared Evidence Board, and vote together."]
+		"• Solo (Experiment 017): Solve 12 escalating mystery Echoes and choose from 7 endings. If stuck, tap 'Need a Hint?' inside any puzzle.\n• Multiplayer (2–5 Friends on Same Wi-Fi): Host a room, share your local IP, compare conflicting observations on the shared Evidence Board, and vote together."]
 	]
 
 	for st in steps:
