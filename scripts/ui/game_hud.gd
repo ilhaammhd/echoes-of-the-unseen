@@ -124,10 +124,10 @@ func _build() -> void:
 
 	subtitle_panel = PanelContainer.new()
 	subtitle_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	subtitle_panel.offset_left = 180
-	subtitle_panel.offset_right = -180
-	subtitle_panel.offset_top = -175
-	subtitle_panel.offset_bottom = -64
+	subtitle_panel.offset_left = 250
+	subtitle_panel.offset_right = -290
+	subtitle_panel.offset_top = -142
+	subtitle_panel.offset_bottom = -28
 	subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	subtitle_panel.visible = false
 	root.add_child(subtitle_panel)

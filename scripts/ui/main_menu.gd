@@ -10,6 +10,7 @@ var _primary_box: VBoxContainer
 var _mp_sub_box: VBoxContainer
 var _continue_btn: Button
 var _notice_lbl: Label
+var _menu_card: PanelContainer
 var _modal_layer: CenterContainer
 var _fade_rect: ColorRect
 
@@ -73,6 +74,7 @@ func _build_ui() -> void:
 	margin.add_child(hbox)
 
 	var card := PanelContainer.new()
+	_menu_card = card
 	card.custom_minimum_size = Vector2(430, 0)
 	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
@@ -228,6 +230,8 @@ func _clear_modal() -> void:
 	for c in _modal_layer.get_children():
 		c.queue_free()
 	_modal_layer.visible = false
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = true
 
 func _open_settings() -> void:
 	_clear_modal()
@@ -238,6 +242,8 @@ func _open_settings() -> void:
 	)
 	_modal_layer.add_child(panel)
 	_modal_layer.visible = true
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = false
 
 func _open_confirm_new_game() -> void:
 	_clear_modal()
@@ -284,6 +290,8 @@ func _open_confirm_new_game() -> void:
 
 	_modal_layer.add_child(card)
 	_modal_layer.visible = true
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = false
 
 func _open_lobby_modal(is_host_mode: bool) -> void:
 	_clear_modal()
@@ -295,3 +303,5 @@ func _open_lobby_modal(is_host_mode: bool) -> void:
 	)
 	_modal_layer.add_child(lobby)
 	_modal_layer.visible = true
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = false

@@ -156,10 +156,10 @@ static func build_room(parent: Node3D) -> Dictionary:
 	# Focused warm pool light over the desk props
 	var desk_light := OmniLight3D.new()
 	desk_light.name = "DeskLampLight"
-	desk_light.position = Vector3(-0.78, 1.24, -1.20)
-	desk_light.light_color = Color(0.95, 0.82, 0.56)
-	desk_light.light_energy = 0.55
-	desk_light.omni_range = 3.2
+	desk_light.position = Vector3(-0.78, 1.28, -1.18)
+	desk_light.light_color = Color(0.98, 0.85, 0.60)
+	desk_light.light_energy = 1.25
+	desk_light.omni_range = 4.2
 	root.add_child(desk_light)
 
 	# --- 3. ROTARY TELEPHONE ("phone") ---
@@ -248,9 +248,9 @@ static func build_room(parent: Node3D) -> Dictionary:
 	var main_light := OmniLight3D.new()
 	main_light.name = "MainLight"
 	main_light.position = Vector3(0, 2.62, -0.2)
-	main_light.light_color = Color(0.82, 0.74, 0.58)
-	main_light.light_energy = 0.82
-	main_light.omni_range = 9.5
+	main_light.light_color = Color(0.88, 0.80, 0.64)
+	main_light.light_energy = 1.85
+	main_light.omni_range = 12.0
 	main_light.shadow_enabled = bool(SettingsManager.get_setting("shadows_enabled", false))
 	root.add_child(main_light)
 	refs["main_light"] = main_light
@@ -258,20 +258,28 @@ static func build_room(parent: Node3D) -> Dictionary:
 	var anomaly_light := OmniLight3D.new()
 	anomaly_light.name = "AnomalyLight"
 	anomaly_light.position = Vector3(3.6, 2.3, -4.0)
-	anomaly_light.light_color = Color(0.88, 0.07, 0.05)
-	anomaly_light.light_energy = 0.36
-	anomaly_light.omni_range = 5.4
+	anomaly_light.light_color = Color(0.90, 0.10, 0.08)
+	anomaly_light.light_energy = 0.65
+	anomaly_light.omni_range = 6.5
 	root.add_child(anomaly_light)
 	refs["anomaly_light"] = anomaly_light
 
 	var moon_light := OmniLight3D.new()
 	moon_light.name = "WindowLight"
-	moon_light.position = Vector3(-4.1, 1.65, 0.4)
-	moon_light.light_color = Color(0.36, 0.50, 0.78)
-	moon_light.light_energy = 0.38
-	moon_light.omni_range = 4.8
+	moon_light.position = Vector3(-4.0, 1.70, 0.4)
+	moon_light.light_color = Color(0.42, 0.58, 0.88)
+	moon_light.light_energy = 1.05
+	moon_light.omni_range = 6.5
 	root.add_child(moon_light)
 	refs["moon_light"] = moon_light
+
+	var north_fill := OmniLight3D.new()
+	north_fill.name = "NorthWallFill"
+	north_fill.position = Vector3(-1.35, 2.05, -3.2)
+	north_fill.light_color = Color(0.76, 0.72, 0.68)
+	north_fill.light_energy = 0.72
+	north_fill.omni_range = 5.6
+	root.add_child(north_fill)
 
 	# Lightweight drifting dust motes (28 particles, mobile-friendly)
 	var dust := CPUParticles3D.new()
@@ -303,12 +311,12 @@ static func build_room(parent: Node3D) -> Dictionary:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.008, 0.010, 0.015)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.20, 0.22, 0.28)
-	env.ambient_light_energy = 0.42
+	env.ambient_light_color = Color(0.24, 0.26, 0.34)
+	env.ambient_light_energy = 0.88
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.025, 0.030, 0.042)
-	env.fog_density = 0.024
+	env.fog_density = 0.018
 	world_env.environment = env
 	parent.add_child(world_env)
 	refs["environment"] = env

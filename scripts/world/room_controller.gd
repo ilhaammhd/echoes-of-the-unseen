@@ -16,8 +16,8 @@ var _door_tween: Tween = null
 var _mirror_tween: Tween = null
 var _flicker_tween: Tween = null
 var _pulse_tween: Tween = null
-var _main_light_base: float = 0.78
-var _anomaly_light_base: float = 0.32
+var _main_light_base: float = 1.85
+var _anomaly_light_base: float = 0.65
 
 func _ready() -> void:
 	name = "World"
@@ -146,17 +146,17 @@ func apply_loop_environment(loop_idx: int) -> void:
 	var color := Color(0.55, 0.50, 0.58)
 	match loop_idx:
 		1:
-			color = Color(0.78, 0.72, 0.58)
-			_main_light_base = 0.78
-			_anomaly_light_base = 0.28
+			color = Color(0.88, 0.80, 0.64)
+			_main_light_base = 1.85
+			_anomaly_light_base = 0.55
 		2:
-			color = Color(0.68, 0.68, 0.62)
-			_main_light_base = 0.66
-			_anomaly_light_base = 0.48
+			color = Color(0.76, 0.75, 0.68)
+			_main_light_base = 1.55
+			_anomaly_light_base = 0.82
 		3:
-			color = Color(0.58, 0.62, 0.68)
-			_main_light_base = 0.55
-			_anomaly_light_base = 0.72
+			color = Color(0.64, 0.68, 0.76)
+			_main_light_base = 1.32
+			_anomaly_light_base = 1.10
 		_:
 			_main_light_base = 0.50
 			_anomaly_light_base = 0.92
