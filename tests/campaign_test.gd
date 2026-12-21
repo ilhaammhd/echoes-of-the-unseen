@@ -239,7 +239,7 @@ func _test_intro_cinematic_scene() -> void:
 	for cue in intro.CUES:
 		if not ResourceLoader.exists(str(cue["clip"])):
 			all_clips = false
-	_assert(all_clips and intro.CUES.size() == 7, "All 7 neural cinematic intro voice clips exist and are importable")
+	_assert(all_clips and intro.CUES.size() == 8, "All 8 neural cinematic intro voice clips exist and are importable")
 	_assert(intro._tex_entry != null and intro._tex_corridor != null and intro._tex_logo != null,
 		"Intro cinematic loads uploaded facility entry, impossible corridor, and official logo textures")
 	remove_child(intro)
