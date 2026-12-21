@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l2_phone_gaslight_obeyed"
+target_id = "phone"
+priority = 25
+weight = 1.0
+min_loop = 2
+max_loop = 2
+once_per_run = true
+required_flags = PackedStringArray("obeyed_l1")
+mutually_exclusive_events = PackedStringArray("l2_phone_gaslight_defied")
+sets_flags = PackedStringArray("phone_answered_l2")
+speaker = "VOICE"
+dialogue = "Why did you run out without checking the glass? You left someone trapped inside it. Go listen to the radio—or look in the mirror you were too afraid to face."
+world_effects = PackedStringArray("stop_phone_ring", "sfx_phone_pickup")

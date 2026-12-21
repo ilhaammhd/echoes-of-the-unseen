@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l4_ending_lucid"
+target_id = "door"
+priority = 50
+weight = 1.0
+min_loop = 4
+max_loop = 99
+once_per_run = true
+required_flags = PackedStringArray("anchor_clock", "anchor_radio", "anchor_mirror")
+choice_archetype = "investigation"
+speaker = "VOICE"
+dialogue = "03:17... Frequency 104.4... Your own reflection. The contradiction collapses. Pale morning light pours across the threshold as Room 404 finally lets you go."
+world_effects = PackedStringArray("trigger_ending_lucid")

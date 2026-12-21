@@ -1,0 +1,235 @@
+extends Node3D
+
+# Cinematic Main Menu for ECHOES OF THE UNSEEN
+# Primary Menu: New Game, Continue (conditional), Multiplayer, Settings, Exit
+# Multiplayer Submenu: Host Game, Join Game, Back
+
+var _bg_camera: Camera3D
+var _time: float = 0.0
+var _primary_box: VBoxContainer
+var _mp_sub_box: VBoxContainer
+var _continue_btn: Button
+var _notice_lbl: Label
+var _modal_layer: CenterContainer
+var _fade_rect: ColorRect
+
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	RoomBuilder.build_room(self)
+	_bg_camera = Camera3D.new()
+	_bg_camera.position = Vector3(1.75, 1.62, 3.15)
+	_bg_camera.current = true
+	_bg_camera.fov = 60.0
+	add_child(_bg_camera)
+	_bg_camera.look_at(Vector3(-0.55, 1.24, -2.6), Vector3.UP)
+
+	AudioEngine.start_ambience()
+	AudioEngine.set_tension_level(0.18)
+	_build_ui()
+
+	if is_instance_valid(GameManager) and not GameManager.last_abort_reason.is_empty():
+		_notice_lbl.text = GameManager.last_abort_reason
+		_notice_lbl.visible = true
+		GameManager.last_abort_reason = ""
+
+func _process(delta: float) -> void:
+	if _bg_camera and not bool(SettingsManager.get_setting("reduce_motion", false)):
+		_time += delta * 0.22
+		_bg_camera.position.x = 1.65 + sin(_time) * 0.38
+		_bg_camera.position.y = 1.60 + cos(_time * 0.65) * 0.05
+		_bg_camera.look_at(Vector3(-0.55, 1.22, -2.6), Vector3.UP)
+
+func _build_ui() -> void:
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+
+	var vignette := ColorRect.new()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.color = Color(0.008, 0.009, 0.014, 0.66)
+	canvas.add_child(vignette)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 64)
+	margin.add_theme_constant_override("margin_right", 64)
+	margin.add_theme_constant_override("margin_top", 56)
+	margin.add_theme_constant_override("margin_bottom", 48)
+	canvas.add_child(margin)
+
+	var hbox := HBoxContainer.new()
+	margin.add_child(hbox)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(420, 0)
+	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false))))
+	hbox.add_child(card)
+
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 14)
+	card.add_child(outer)
+
+	var subtitle := Label.new()
+	subtitle.text = "PSYCHOLOGICAL HORROR"
+	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	outer.add_child(subtitle)
+
+	var title := Label.new()
+	title.text = "ECHOES OF THE UNSEEN"
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	outer.add_child(title)
+
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(0, 1)
+	sep.color = Color(0.76, 0.15, 0.17, 0.55)
+	outer.add_child(sep)
+
+	_notice_lbl = Label.new()
+	_notice_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_lbl.add_theme_font_size_override("font_size", 13)
+	_notice_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	_notice_lbl.visible = false
+	outer.add_child(_notice_lbl)
+
+	# --- Primary Menu ---
+	_primary_box = VBoxContainer.new()
+	_primary_box.add_theme_constant_override("separation", 10)
+	outer.add_child(_primary_box)
+
+	var new_game_btn := Button.new()
+	new_game_btn.text = "New Game"
+	UITheme.style_button(new_game_btn, not SaveManager.has_active_run(), 46.0)
+	new_game_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_transition_and_call(func() -> void: GameManager.start_single_player_new())
+	)
+	_primary_box.add_child(new_game_btn)
+
+	_continue_btn = Button.new()
+	_continue_btn.text = "Continue"
+	UITheme.style_button(_continue_btn, true, 46.0)
+	_continue_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_transition_and_call(func() -> void: GameManager.start_single_player_continue())
+	)
+	_primary_box.add_child(_continue_btn)
+	_refresh_continue_visibility()
+
+	var mp_btn := Button.new()
+	mp_btn.text = "Multiplayer"
+	UITheme.style_button(mp_btn, false, 46.0)
+	mp_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_show_multiplayer_submenu(true)
+	)
+	_primary_box.add_child(mp_btn)
+
+	var settings_btn := Button.new()
+	settings_btn.text = "Settings"
+	UITheme.style_button(settings_btn, false, 44.0)
+	settings_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_settings()
+	)
+	_primary_box.add_child(settings_btn)
+
+	var exit_btn := Button.new()
+	exit_btn.text = "Exit"
+	UITheme.style_button(exit_btn, false, 44.0)
+	exit_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		get_tree().quit()
+	)
+	_primary_box.add_child(exit_btn)
+
+	# --- Multiplayer Submenu (Host Game / Join Game / Back) ---
+	_mp_sub_box = VBoxContainer.new()
+	_mp_sub_box.add_theme_constant_override("separation", 10)
+	_mp_sub_box.visible = false
+	outer.add_child(_mp_sub_box)
+
+	var mp_header := Label.new()
+	mp_header.text = "LOCAL WI-FI SESSION"
+	mp_header.add_theme_font_size_override("font_size", 12)
+	mp_header.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	_mp_sub_box.add_child(mp_header)
+
+	var host_btn := Button.new()
+	host_btn.text = "Host Game"
+	UITheme.style_button(host_btn, true, 46.0)
+	host_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_lobby_modal(true)
+	)
+	_mp_sub_box.add_child(host_btn)
+
+	var join_btn := Button.new()
+	join_btn.text = "Join Game"
+	UITheme.style_button(join_btn, false, 46.0)
+	join_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_lobby_modal(false)
+	)
+	_mp_sub_box.add_child(join_btn)
+
+	var back_btn := Button.new()
+	back_btn.text = "Back"
+	UITheme.style_button(back_btn, false, 44.0)
+	back_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_show_multiplayer_submenu(false)
+	)
+	_mp_sub_box.add_child(back_btn)
+
+	_modal_layer = CenterContainer.new()
+	_modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_modal_layer.visible = false
+	canvas.add_child(_modal_layer)
+
+	_fade_rect = ColorRect.new()
+	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade_rect.color = Color(0.0, 0.0, 0.0, 0.85)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(_fade_rect)
+	create_tween().tween_property(_fade_rect, "color:a", 0.0, 0.45)
+
+func _refresh_continue_visibility() -> void:
+	var has_save := SaveManager.has_active_run()
+	_continue_btn.visible = has_save
+
+func _show_multiplayer_submenu(show_mp: bool) -> void:
+	_primary_box.visible = not show_mp
+	_mp_sub_box.visible = show_mp
+
+func _transition_and_call(action: Callable) -> void:
+	var tw := create_tween()
+	tw.tween_property(_fade_rect, "color:a", 1.0, 0.25)
+	tw.tween_callback(action)
+
+func _clear_modal() -> void:
+	for c in _modal_layer.get_children():
+		c.queue_free()
+	_modal_layer.visible = false
+
+func _open_settings() -> void:
+	_clear_modal()
+	var panel := SettingsPanel.new()
+	panel.closed.connect(func() -> void:
+		_clear_modal()
+		_refresh_continue_visibility()
+	)
+	_modal_layer.add_child(panel)
+	_modal_layer.visible = true
+
+func _open_lobby_modal(is_host_mode: bool) -> void:
+	_clear_modal()
+	var lobby := MultiplayerLobby.new()
+	lobby.setup_initial_mode(is_host_mode)
+	lobby.closed.connect(_clear_modal)
+	lobby.enter_match_scene.connect(func() -> void:
+		_transition_and_call(func() -> void: GameManager.enter_multiplayer_match())
+	)
+	_modal_layer.add_child(lobby)
+	_modal_layer.visible = true

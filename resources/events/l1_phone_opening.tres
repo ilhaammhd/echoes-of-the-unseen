@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l1_phone_opening"
+target_id = "phone"
+priority = 20
+weight = 1.0
+min_loop = 1
+max_loop = 1
+once_per_run = true
+sets_flags = PackedStringArray("phone_answered_l1", "door_unlocked_l1", "warned_against_mirror")
+speaker = "VOICE"
+dialogue = "Do not look in the mirror. It has already seen you. I unlocked the door—walk through before your reflection turns around."
+world_effects = PackedStringArray("stop_phone_ring", "sfx_phone_pickup")

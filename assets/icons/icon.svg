@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#1b1e26"/>
+      <stop offset="100%" stop-color="#07080b"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e3b869"/>
+      <stop offset="100%" stop-color="#876329"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="44" fill="url(#bg)"/>
+  <rect x="44" y="30" width="168" height="196" rx="14" fill="#10141a" stroke="url(#brass)" stroke-width="8"/>
+  <!-- Mirror fracture lines -->
+  <path d="M128 118 L64 56 M128 118 L196 72 M128 118 L184 188 M128 118 L72 198" stroke="#c83737" stroke-width="3" stroke-opacity="0.72"/>
+  <!-- Watcher silhouette -->
+  <circle cx="128" cy="102" r="22" fill="#060709"/>
+  <path d="M88 178 C88 140 168 140 168 178 Z" fill="#060709"/>
+  <!-- Glowing eyes / 404 motif -->
+  <circle cx="120" cy="100" r="3" fill="#e84a3c"/>
+  <circle cx="136" cy="100" r="3" fill="#e84a3c"/>
+  <text x="128" y="210" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="22" fill="#e3b869" letter-spacing="4">404</text>
+</svg>

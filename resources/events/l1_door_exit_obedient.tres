@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l1_door_exit_obedient"
+target_id = "door"
+priority = 25
+weight = 1.0
+min_loop = 1
+max_loop = 1
+once_per_run = true
+required_flags = PackedStringArray("door_unlocked_l1")
+forbidden_flags = PackedStringArray("mirror_checked_l1")
+mutually_exclusive_events = PackedStringArray("l1_door_exit_defiant")
+sets_flags = PackedStringArray("obeyed_l1")
+choice_archetype = "obedience"
+speaker = "THOUGHT"
+dialogue = "You keep your eyes off the glass and pull the heavy door open. Familiar darkness swallows the threshold..."
+world_effects = PackedStringArray("open_door_and_advance_loop")

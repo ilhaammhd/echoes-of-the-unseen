@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l4_ending_cycle"
+target_id = "door"
+priority = 30
+weight = 1.0
+min_loop = 4
+max_loop = 99
+once_per_run = true
+required_flags = PackedStringArray("phone_answered_l4")
+choice_archetype = "obedience"
+speaker = "VOICE"
+dialogue = "Thank you for taking my shift. Through the doorway sits a narrow booth, a rotary switchboard, and a sleeping stranger waking up in Room 404..."
+world_effects = PackedStringArray("trigger_ending_cycle")

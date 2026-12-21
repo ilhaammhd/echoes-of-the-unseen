@@ -1,0 +1,335 @@
+class_name MultiplayerHUD
+extends PanelContainer
+
+# In-game Deception Council HUD:
+# - Private Hidden Role & Secret Instructions (never exposes other players' roles)
+# - Personal Clue Log
+# - Discussion & Formal Accusations
+# - Protector Secret Shield ability
+# - Server-Authoritative Voting & Final Outcome Reveal
+
+signal closed
+signal exit_to_menu_requested
+
+var _phase_banner: Label
+var _timer_lbl: Label
+var _role_title_lbl: Label
+var _role_instr_lbl: Label
+var _clues_box: RichTextLabel
+var _players_box: VBoxContainer
+var _discussion_feed: RichTextLabel
+var _chat_input: LineEdit
+var _skip_vote_btn: Button
+var _host_advance_btn: Button
+var _outcome_box: RichTextLabel
+var _rematch_btn: Button
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(820, 530)
+	var hi := bool(SettingsManager.get_setting("high_contrast_ui", false))
+	add_theme_stylebox_override("panel", UITheme.make_panel_style(hi))
+
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 10)
+	add_child(outer)
+
+	var top := HBoxContainer.new()
+	outer.add_child(top)
+
+	_phase_banner = Label.new()
+	_phase_banner.text = "ROOM 404 — DECEPTION SESSION"
+	_phase_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_phase_banner.add_theme_font_size_override("font_size", 17)
+	_phase_banner.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	top.add_child(_phase_banner)
+
+	_timer_lbl = Label.new()
+	_timer_lbl.custom_minimum_size.x = 90
+	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_timer_lbl.add_theme_font_size_override("font_size", 16)
+	_timer_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	top.add_child(_timer_lbl)
+
+	var close_btn := Button.new()
+	close_btn.text = "Return to Room (Tab)"
+	UITheme.style_button(close_btn, false, 36.0)
+	close_btn.pressed.connect(func() -> void: closed.emit())
+	top.add_child(close_btn)
+
+	# Private Role Card
+	var role_card := PanelContainer.new()
+	role_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(false, Color(0.76, 0.15, 0.17, 0.65)))
+	outer.add_child(role_card)
+
+	var role_vb := VBoxContainer.new()
+	role_vb.add_theme_constant_override("separation", 4)
+	role_card.add_child(role_vb)
+
+	_role_title_lbl = Label.new()
+	_role_title_lbl.add_theme_font_size_override("font_size", 16)
+	_role_title_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	role_vb.add_child(_role_title_lbl)
+
+	_role_instr_lbl = Label.new()
+	_role_instr_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_role_instr_lbl.add_theme_font_size_override("font_size", 13)
+	_role_instr_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	role_vb.add_child(_role_instr_lbl)
+
+	# Main Split: Left = Players (Accuse / Shield / Vote) & Personal Clues; Right = Discussion & Outcome
+	var split := HBoxContainer.new()
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", 14)
+	outer.add_child(split)
+
+	var left_col := VBoxContainer.new()
+	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_col.add_theme_constant_override("separation", 8)
+	split.add_child(left_col)
+
+	var p_hdr := Label.new()
+	p_hdr.text = "PARTICIPANTS — ACCUSE OR VOTE"
+	p_hdr.add_theme_font_size_override("font_size", 12)
+	p_hdr.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	left_col.add_child(p_hdr)
+
+	var p_scroll := ScrollContainer.new()
+	p_scroll.custom_minimum_size.y = 155
+	left_col.add_child(p_scroll)
+
+	_players_box = VBoxContainer.new()
+	_players_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_players_box.add_theme_constant_override("separation", 6)
+	p_scroll.add_child(_players_box)
+
+	var action_bar := HBoxContainer.new()
+	action_bar.add_theme_constant_override("separation", 8)
+	left_col.add_child(action_bar)
+
+	_skip_vote_btn = Button.new()
+	_skip_vote_btn.text = "Vote Uncertain (Skip)"
+	_skip_vote_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UITheme.style_button(_skip_vote_btn, false, 38.0)
+	_skip_vote_btn.pressed.connect(func() -> void:
+		VotingManager.request_cast_vote(0)
+		refresh_all()
+	)
+	action_bar.add_child(_skip_vote_btn)
+
+	_host_advance_btn = Button.new()
+	_host_advance_btn.text = "Begin Voting Now"
+	UITheme.style_button(_host_advance_btn, true, 38.0)
+	_host_advance_btn.pressed.connect(func() -> void:
+		VotingManager.request_advance_to_voting()
+	)
+	action_bar.add_child(_host_advance_btn)
+
+	var clue_hdr := Label.new()
+	clue_hdr.text = "YOUR PRIVATE CLUES"
+	clue_hdr.add_theme_font_size_override("font_size", 12)
+	clue_hdr.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	left_col.add_child(clue_hdr)
+
+	_clues_box = RichTextLabel.new()
+	_clues_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_clues_box.scroll_following = true
+	left_col.add_child(_clues_box)
+
+	# Right Column
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 8)
+	split.add_child(right_col)
+
+	var disc_hdr := Label.new()
+	disc_hdr.text = "DISCUSSION & ACCUSATIONS"
+	disc_hdr.add_theme_font_size_override("font_size", 12)
+	disc_hdr.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	right_col.add_child(disc_hdr)
+
+	_discussion_feed = RichTextLabel.new()
+	_discussion_feed.bbcode_enabled = true
+	_discussion_feed.scroll_following = true
+	_discussion_feed.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_col.add_child(_discussion_feed)
+
+	var chat_row := HBoxContainer.new()
+	chat_row.add_theme_constant_override("separation", 6)
+	right_col.add_child(chat_row)
+
+	_chat_input = LineEdit.new()
+	_chat_input.placeholder_text = "State what you saw or challenge a contradiction..."
+	_chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chat_input.text_submitted.connect(func(_t: String) -> void: _send_chat())
+	chat_row.add_child(_chat_input)
+
+	var send_btn := Button.new()
+	send_btn.text = "Send"
+	UITheme.style_button(send_btn, false, 36.0)
+	send_btn.pressed.connect(_send_chat)
+	chat_row.add_child(send_btn)
+
+	_outcome_box = RichTextLabel.new()
+	_outcome_box.bbcode_enabled = true
+	_outcome_box.custom_minimum_size.y = 125
+	_outcome_box.visible = false
+	right_col.add_child(_outcome_box)
+
+	# Footer
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 10)
+	outer.add_child(footer)
+
+	_rematch_btn = Button.new()
+	_rematch_btn.text = "Start New Deception Round"
+	_rematch_btn.visible = false
+	UITheme.style_button(_rematch_btn, true, 42.0)
+	_rematch_btn.pressed.connect(func() -> void:
+		VotingManager.host_restart_round()
+	)
+	footer.add_child(_rematch_btn)
+
+	var disconnect_btn := Button.new()
+	disconnect_btn.text = "Disconnect to Main Menu"
+	UITheme.style_button(disconnect_btn, false, 42.0)
+	disconnect_btn.pressed.connect(func() -> void:
+		exit_to_menu_requested.emit()
+	)
+	footer.add_child(disconnect_btn)
+
+	RoleManager.private_role_assigned.connect(func(_id: String, _t: String, _i: String) -> void: refresh_all())
+	RoleManager.private_clue_received.connect(func(_tid: String, _c: String, _u: bool) -> void: _refresh_clues())
+	RoleManager.shield_confirmed.connect(func(_pid: int, tname: String) -> void:
+		_discussion_feed.append_text("[color=#b8c4bc][PRIVATE] Shield active on " + tname + ".[/color]\n")
+		refresh_all()
+	)
+	VotingManager.phase_changed.connect(func(_p: int, _t: int, _h: String) -> void: refresh_all())
+	VotingManager.timer_ticked.connect(func(sec: int) -> void:
+		_timer_lbl.text = str(sec) + "s" if sec > 0 else ""
+	)
+	VotingManager.discussion_message_added.connect(_append_discussion_item)
+	VotingManager.vote_progress_updated.connect(func(cast_cnt: int, total: int) -> void:
+		_discussion_feed.append_text("[color=#999ca3]Ballots submitted: " + str(cast_cnt) + " / " + str(total) + "[/color]\n")
+	)
+	VotingManager.outcome_revealed.connect(func(_res: Dictionary) -> void: refresh_all())
+	LobbyManager.lobby_updated.connect(func(_p: Dictionary, _c: String, _m: int) -> void: refresh_all())
+
+	_rebuild_discussion_log()
+	refresh_all()
+
+func _send_chat() -> void:
+	var msg := _chat_input.text.strip_edges()
+	if msg.is_empty():
+		return
+	VotingManager.request_send_discussion(msg)
+	_chat_input.text = ""
+
+func _rebuild_discussion_log() -> void:
+	_discussion_feed.clear()
+	for entry in VotingManager.discussion_log:
+		_append_discussion_item(str(entry.get("sender", "")), str(entry.get("text", "")), bool(entry.get("accusation", false)))
+
+func _append_discussion_item(sender: String, text: String, is_accusation: bool) -> void:
+	if not is_instance_valid(_discussion_feed):
+		return
+	if is_accusation:
+		_discussion_feed.append_text("[color=#e83b3f][b][" + sender + "] " + text + "[/b][/color]\n")
+	else:
+		_discussion_feed.append_text("[b]" + sender + ":[/b] " + text + "\n")
+
+func _refresh_clues() -> void:
+	if not is_instance_valid(_clues_box):
+		return
+	_clues_box.clear()
+	if RoleManager.my_clue_history.is_empty():
+		_clues_box.append_text("No objects inspected yet. Explore Room 404 and press E on objects.")
+		return
+	for line in RoleManager.my_clue_history:
+		_clues_box.append_text("- " + line + "\n")
+
+func refresh_all() -> void:
+	var phase := VotingManager.current_phase
+	var phase_name := "INVESTIGATION"
+	match phase:
+		VotingManager.Phase.DISCUSSION:
+			phase_name = "DISCUSSION & ACCUSATION"
+		VotingManager.Phase.VOTING:
+			phase_name = "VOTING"
+		VotingManager.Phase.OUTCOME:
+			phase_name = "FINAL OUTCOME"
+
+	_phase_banner.text = "ROOM " + LobbyManager.lobby_room_code + "   |   PHASE: " + phase_name
+	_timer_lbl.text = (str(VotingManager.phase_time_left) + "s") if VotingManager.phase_time_left > 0 else ""
+
+	var rtitle := RoleManager.my_role_title if not RoleManager.my_role_title.is_empty() else "Assigning..."
+	_role_title_lbl.text = "YOUR HIDDEN ROLE:  " + rtitle.to_upper()
+	_role_instr_lbl.text = RoleManager.my_role_instructions
+	_refresh_clues()
+
+	_skip_vote_btn.visible = (phase == VotingManager.Phase.VOTING)
+	_skip_vote_btn.disabled = VotingManager.local_has_voted
+	_host_advance_btn.visible = (NetworkManager.is_host() and phase == VotingManager.Phase.DISCUSSION)
+
+	for c in _players_box.get_children():
+		c.queue_free()
+
+	var my_id := NetworkManager.get_local_peer_id()
+	for pid in LobbyManager.get_sorted_peer_ids():
+		var pname := LobbyManager.get_player_name(pid)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = pname + (" (YOU)" if pid == my_id else "")
+		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
+		row.add_child(lbl)
+
+		if pid != my_id:
+			if phase in [VotingManager.Phase.DISCUSSION, VotingManager.Phase.VOTING]:
+				var acc_btn := Button.new()
+				acc_btn.text = "Accuse"
+				UITheme.style_button(acc_btn, false, 32.0)
+				acc_btn.pressed.connect(func() -> void:
+					VotingManager.request_accuse_player(pid)
+				)
+				row.add_child(acc_btn)
+
+			if RoleManager.my_role_id == RoleManager.ROLE_PROTECTOR and not RoleManager.my_shield_used and phase in [VotingManager.Phase.DISCUSSION, VotingManager.Phase.VOTING]:
+				var sh_btn := Button.new()
+				sh_btn.text = "Shield"
+				UITheme.style_button(sh_btn, false, 32.0)
+				sh_btn.pressed.connect(func() -> void:
+					RoleManager.request_protector_shield(pid)
+				)
+				row.add_child(sh_btn)
+
+			if phase == VotingManager.Phase.VOTING:
+				var vote_btn := Button.new()
+				vote_btn.text = "Vote"
+				vote_btn.disabled = VotingManager.local_has_voted
+				UITheme.style_button(vote_btn, true, 32.0)
+				vote_btn.pressed.connect(func() -> void:
+					VotingManager.request_cast_vote(pid)
+					refresh_all()
+				)
+				row.add_child(vote_btn)
+
+		_players_box.add_child(row)
+
+	# Outcome summary & full hidden role reveal
+	if phase == VotingManager.Phase.OUTCOME and not VotingManager.last_outcome.is_empty():
+		_outcome_box.visible = true
+		_outcome_box.clear()
+		var res := VotingManager.last_outcome
+		_outcome_box.append_text("[b]WINNER: " + str(res.get("winner", "")) + "[/b]\n")
+		_outcome_box.append_text(str(res.get("summary", "")) + "\n\n[b]REVEALED HIDDEN ROLES:[/b]\n")
+		for p_var in res.get("players", []):
+			if typeof(p_var) == TYPE_DICTIONARY:
+				var pd: Dictionary = p_var
+				var extra := " [UNKNOWN ANCHORED]" if bool(pd.get("unknown_survived", false)) else ""
+				_outcome_box.append_text("- " + str(pd.get("name", "")) + ": " + str(pd.get("role_title", "")) + " (Votes: " + str(pd.get("votes_received", 0)) + ")" + extra + "\n")
+		_rematch_btn.visible = NetworkManager.is_host()
+	else:
+		_outcome_box.visible = false
+		_rematch_btn.visible = false

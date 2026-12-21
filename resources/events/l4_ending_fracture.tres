@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l4_ending_fracture"
+target_id = "door"
+priority = 40
+weight = 1.0
+min_loop = 4
+max_loop = 99
+min_suspicion = 5
+once_per_run = true
+choice_archetype = "defiance"
+speaker = "THOUGHT"
+dialogue = "Every wall spiderwebs like dark glass. In the doorway stands your reflection, smiling as you step backward into the frame."
+world_effects = PackedStringArray("trigger_ending_fracture")

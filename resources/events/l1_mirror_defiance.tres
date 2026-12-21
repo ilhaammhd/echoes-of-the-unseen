@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l1_mirror_defiance"
+target_id = "mirror"
+priority = 20
+weight = 1.0
+min_loop = 1
+max_loop = 1
+once_per_run = true
+required_flags = PackedStringArray("warned_against_mirror")
+sets_flags = PackedStringArray("mirror_checked_l1", "defied_mirror_warning")
+suspicion_delta = 2
+choice_archetype = "defiance"
+speaker = "THOUGHT"
+dialogue = "You look anyway. Your reflection blinks half a second too late—and stays facing forward after you step aside."
+world_effects = PackedStringArray("distort_mirror", "flicker_lights")

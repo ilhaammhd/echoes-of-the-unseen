@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DirectorEvent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/director/director_event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "l2_phone_gaslight_defied"
+target_id = "phone"
+priority = 25
+weight = 1.0
+min_loop = 2
+max_loop = 2
+once_per_run = true
+required_flags = PackedStringArray("defied_l1")
+mutually_exclusive_events = PackedStringArray("l2_phone_gaslight_obeyed")
+sets_flags = PackedStringArray("phone_answered_l2")
+suspicion_delta = 1
+speaker = "VOICE"
+dialogue = "I never told you to avoid the mirror. Check the tape on the radio if you doubt me—you were the one calling this room."
+world_effects = PackedStringArray("stop_phone_ring", "sfx_phone_pickup")

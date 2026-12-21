@@ -1,0 +1,16 @@
+# Godot cache / editor state
+.godot/
+*.tmp
+*.translation
+
+# Build outputs (regenerate via export)
+builds/**/*.pck
+builds/**/*.exe
+builds/**/*.apk
+builds/**/*.aab
+builds/**/*.dmg
+builds/**/*.zip
+
+# OS cruft
+.DS_Store
+Thumbs.db
