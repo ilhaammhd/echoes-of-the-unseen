@@ -12,11 +12,14 @@ extends Node
 const MANIFEST_PATH := "res://assets/audio/voices/voice_manifest.json"
 const SPOKEN_SPEAKERS: Array[String] = ["VOICE", "RADIO", "ECHO", "IRIS", "MARA", "VALE"]
 
+signal voice_finished
+
 var _manifest: Dictionary = {} # sha1_key -> res:// path
 var _stream_cache: Dictionary = {} # res:// path -> AudioStream
 var _player: AudioStreamPlayer = null
 var _tts_voice_id: String = ""
 var _tts_checked: bool = false
+var _manual_stop: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -36,7 +39,15 @@ func _setup_player() -> void:
 	_player.name = "VoiceStreamPlayer"
 	var voice_bus := AudioServer.get_bus_index("Voice")
 	_player.bus = "Voice" if voice_bus != -1 else "Master"
+	_player.finished.connect(_on_player_finished)
 	add_child(_player)
+
+func _on_player_finished() -> void:
+	if not _manual_stop:
+		voice_finished.emit()
+
+func is_speaking() -> bool:
+	return is_instance_valid(_player) and _player.playing
 
 func _load_manifest() -> void:
 	if not FileAccess.file_exists(MANIFEST_PATH):
@@ -100,6 +111,7 @@ func speak(speaker: String, text: String) -> String:
 		var path := str(_manifest[key])
 		var stream := _get_stream(path)
 		if stream != null and is_instance_valid(_player):
+			_manual_stop = false
 			_player.stream = stream
 			_player.play()
 			return "clip"
@@ -110,6 +122,7 @@ func speak(speaker: String, text: String) -> String:
 	return ""
 
 func stop() -> void:
+	_manual_stop = true
 	if is_instance_valid(_player) and _player.playing:
 		_player.stop()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):

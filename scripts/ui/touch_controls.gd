@@ -15,6 +15,7 @@ var interact_btn: Button
 var pause_btn: Button
 var mp_btn: Button
 var input_blocked: bool = false
+var _extra_buttons: Array[Control] = []
 
 var _base_radius: float = 72.0
 var _knob_radius: float = 30.0
@@ -126,9 +127,16 @@ func _reposition_joystick() -> void:
 		_joy_knob = _joy_home
 	queue_redraw()
 
+func register_extra_button(btn: Control) -> void:
+	if is_instance_valid(btn) and not _extra_buttons.has(btn):
+		_extra_buttons.append(btn)
+
 func _is_point_on_button(pos: Vector2) -> bool:
 	for btn in [pause_btn, mp_btn, interact_btn]:
 		if is_instance_valid(btn) and btn.visible and btn.get_global_rect().grow(10.0).has_point(pos):
+			return true
+	for eb in _extra_buttons:
+		if is_instance_valid(eb) and eb.is_visible_in_tree() and eb.get_global_rect().grow(8.0).has_point(pos):
 			return true
 	return false
 

@@ -28,6 +28,10 @@ var prompt_label: Label
 var speaker_label: Label
 var message_label: Label
 var subtitle_panel: PanelContainer
+var subtitle_progress_lbl: Label
+var rewind_btn: Button
+var replay_btn: Button
+var next_line_btn: Button
 var fade_rect: ColorRect
 var touch_controls: TouchControls
 var pause_overlay: CenterContainer
@@ -35,12 +39,24 @@ var drawer_overlay: CenterContainer
 var ending_overlay: CenterContainer
 
 var _last_story_line_ms: int = -STORY_LINE_PRIORITY_MS
+var _seq_lines: Array = [] # [[speaker, text], ...]
+var _seq_idx: int = -1
+var _waiting_voice: bool = false
+var _auto_advance_timer: float = -1.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
 	SettingsManager.settings_changed.connect(_on_settings_changed)
+	if is_instance_valid(VoiceManager):
+		VoiceManager.voice_finished.connect(_on_voice_finished)
 	apply_accessibility()
+
+func _exit_tree() -> void:
+	if SettingsManager.settings_changed.is_connected(_on_settings_changed):
+		SettingsManager.settings_changed.disconnect(_on_settings_changed)
+	if is_instance_valid(VoiceManager) and VoiceManager.voice_finished.is_connected(_on_voice_finished):
+		VoiceManager.voice_finished.disconnect(_on_voice_finished)
 
 func _build() -> void:
 	var root := Control.new()
@@ -126,18 +142,55 @@ func _build() -> void:
 	subtitle_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	subtitle_panel.offset_left = 250
 	subtitle_panel.offset_right = -290
-	subtitle_panel.offset_top = -142
+	subtitle_panel.offset_top = -152
 	subtitle_panel.offset_bottom = -28
-	subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	subtitle_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	subtitle_panel.visible = false
 	root.add_child(subtitle_panel)
 	var sub_vb := VBoxContainer.new()
-	sub_vb.add_theme_constant_override("separation", 4)
+	sub_vb.add_theme_constant_override("separation", 5)
 	subtitle_panel.add_child(sub_vb)
+
+	var sub_hdr := HBoxContainer.new()
+	sub_hdr.add_theme_constant_override("separation", 6)
+	sub_vb.add_child(sub_hdr)
+
 	speaker_label = Label.new()
+	speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	speaker_label.add_theme_font_size_override("font_size", 12)
 	speaker_label.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-	sub_vb.add_child(speaker_label)
+	sub_hdr.add_child(speaker_label)
+
+	subtitle_progress_lbl = Label.new()
+	subtitle_progress_lbl.add_theme_font_size_override("font_size", 11)
+	subtitle_progress_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	subtitle_progress_lbl.visible = false
+	sub_hdr.add_child(subtitle_progress_lbl)
+
+	rewind_btn = Button.new()
+	rewind_btn.text = "◀ Rewind"
+	rewind_btn.visible = false
+	UITheme.style_button(rewind_btn, false, 28.0)
+	rewind_btn.add_theme_font_size_override("font_size", 11)
+	rewind_btn.pressed.connect(rewind_dialogue)
+	sub_hdr.add_child(rewind_btn)
+
+	replay_btn = Button.new()
+	replay_btn.text = "↺ Replay"
+	replay_btn.visible = false
+	UITheme.style_button(replay_btn, false, 28.0)
+	replay_btn.add_theme_font_size_override("font_size", 11)
+	replay_btn.pressed.connect(replay_dialogue)
+	sub_hdr.add_child(replay_btn)
+
+	next_line_btn = Button.new()
+	next_line_btn.text = "Next ▶"
+	next_line_btn.visible = false
+	UITheme.style_button(next_line_btn, false, 28.0)
+	next_line_btn.add_theme_font_size_override("font_size", 11)
+	next_line_btn.pressed.connect(advance_dialogue)
+	sub_hdr.add_child(next_line_btn)
+
 	message_label = Label.new()
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message_label.add_theme_color_override("font_color", UITheme.COL_TEXT)
@@ -161,6 +214,9 @@ func _build() -> void:
 	touch_controls.pause_pressed.connect(func() -> void: pause_pressed.emit())
 	touch_controls.multiplayer_drawer_pressed.connect(func() -> void: drawer_pressed.emit())
 	root.add_child(touch_controls)
+	touch_controls.register_extra_button(rewind_btn)
+	touch_controls.register_extra_button(replay_btn)
+	touch_controls.register_extra_button(next_line_btn)
 
 	pause_overlay = _make_overlay(root)
 	drawer_overlay = _make_overlay(root)
@@ -182,25 +238,107 @@ func _make_overlay(parent: Control) -> CenterContainer:
 	parent.add_child(c)
 	return c
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	if _auto_advance_timer > 0.0 and not get_tree().paused:
+		_auto_advance_timer -= delta
+		if _auto_advance_timer <= 0.0:
+			_auto_advance_timer = -1.0
+			advance_dialogue()
 
-# ------------------------------------------------------------------ text
+# ------------------------------------------------------------------ text & voice-synced playback
+
+func play_dialogue_sequence(lines: Array) -> void:
+	var cleaned: Array = []
+	for item in lines:
+		if typeof(item) == TYPE_ARRAY and (item as Array).size() >= 2:
+			cleaned.append([str(item[0]), str(item[1])])
+	if cleaned.is_empty():
+		return
+	_seq_lines = cleaned
+	_seq_idx = 0
+	_play_seq_index(0)
 
 func show_dialogue(speaker: String, line: String) -> void:
+	_seq_lines = [[speaker, line]]
+	_seq_idx = 0
+	_play_seq_index(0)
+
+func rewind_dialogue() -> void:
+	if _seq_lines.is_empty():
+		return
+	var target := maxi(0, _seq_idx - 1)
+	_play_seq_index(target)
+
+func replay_dialogue() -> void:
+	if _seq_lines.is_empty():
+		return
+	_play_seq_index(0)
+
+func advance_dialogue() -> void:
+	if _seq_lines.is_empty() or _seq_idx + 1 >= _seq_lines.size():
+		return
+	_play_seq_index(_seq_idx + 1)
+
+func _play_seq_index(idx: int) -> void:
+	if idx < 0 or idx >= _seq_lines.size():
+		return
+	_seq_idx = idx
+	_waiting_voice = false
+	_auto_advance_timer = -1.0
+	var pair: Array = _seq_lines[idx]
+	var sp := str(pair[0])
+	var ln := str(pair[1])
 	_last_story_line_ms = Time.get_ticks_msec()
-	_set_subtitle(speaker, line)
+	_set_subtitle(sp, ln)
+	var mode := ""
 	if is_instance_valid(VoiceManager):
-		VoiceManager.speak(speaker, line)
+		mode = VoiceManager.speak(sp, ln)
+	var has_more := _seq_idx + 1 < _seq_lines.size()
+	if has_more:
+		if mode == "clip":
+			_waiting_voice = true
+		else:
+			var words := ln.split(" ", false).size()
+			_auto_advance_timer = clampf(2.4 + float(words) * 0.24, 3.0, 6.2)
+	_refresh_playback_buttons()
+
+func _on_voice_finished() -> void:
+	if _waiting_voice:
+		_waiting_voice = false
+		if _seq_idx + 1 < _seq_lines.size():
+			_auto_advance_timer = 0.45
+
+func _refresh_playback_buttons() -> void:
+	var count := _seq_lines.size()
+	var has_spoken := false
+	for p in _seq_lines:
+		if is_instance_valid(VoiceManager) and VoiceManager.is_spoken_speaker(str(p[0])):
+			has_spoken = true
+			break
+	if is_instance_valid(subtitle_progress_lbl):
+		subtitle_progress_lbl.visible = count > 1
+		subtitle_progress_lbl.text = "(%d/%d)" % [_seq_idx + 1, count]
+	if is_instance_valid(rewind_btn):
+		rewind_btn.visible = count > 1 and _seq_idx > 0
+	if is_instance_valid(replay_btn):
+		replay_btn.visible = has_spoken or count > 1
+	if is_instance_valid(next_line_btn):
+		next_line_btn.visible = count > 1 and _seq_idx + 1 < count
 
 ## Atmospheric lines are dropped if a story line is still fresh on screen.
 func show_ambient_dialogue(speaker: String, line: String) -> bool:
 	if Time.get_ticks_msec() - _last_story_line_ms < STORY_LINE_PRIORITY_MS:
 		return false
+	_seq_lines = [[speaker, line]]
+	_seq_idx = 0
+	_waiting_voice = false
+	_auto_advance_timer = -1.0
 	_set_subtitle(speaker, line)
 	if is_instance_valid(VoiceManager):
 		VoiceManager.speak(speaker, line)
+	_refresh_playback_buttons()
 	return true
 
 func _set_subtitle(speaker: String, line: String) -> void:

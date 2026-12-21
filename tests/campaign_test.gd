@@ -156,6 +156,24 @@ func _test_live_lap01_to_lap02_session() -> void:
 	_assert(cs._active_modal is JournalModal, "Archive Journal modal opens cleanly during campaign")
 	cs.toggle_journal()
 
+	# Verify voice-synced dialogue sequence auto-advance + Rewind & Replay buttons
+	inst.hud.play_dialogue_sequence([
+		["IRIS", "Do not trust the first thing that calls you by name."],
+		["ECHO", "Participant, confirm your return."]
+	])
+	_assert(inst.hud.replay_btn.visible and inst.hud.next_line_btn.visible and not inst.hud.rewind_btn.visible,
+		"Subtitle bar displays Replay and Next controls on Line 1 of a phone call")
+	inst.hud.advance_dialogue()
+	_assert(inst.hud.speaker_label.text == "ECHO" and inst.hud.rewind_btn.visible,
+		"Advancing phone call updates text/voice to Line 2 and reveals Rewind button")
+	inst.hud.rewind_dialogue()
+	_assert(inst.hud.speaker_label.text == "IRIS",
+		"Rewind steps back to Line 1 and replays the previous voice + subtitle")
+	inst.hud.replay_dialogue()
+	_assert(inst.hud.speaker_label.text == "IRIS",
+		"Replay restarts the phone call from Line 1")
+	VoiceManager.stop()
+
 	# Exit Lap 01 -> transitions to Lap 02
 	cs._on_interaction_requested("hatch")
 	await get_tree().create_timer(0.35).timeout

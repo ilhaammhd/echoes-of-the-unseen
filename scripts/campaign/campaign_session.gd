@@ -124,10 +124,6 @@ func _load_current_chapter(with_fade: bool) -> void:
 func _process(delta: float) -> void:
 	if state != null and not _transition_busy and state.ending.is_empty():
 		state.playtime += delta
-	if not _dialogue_queue.is_empty():
-		_dialogue_timer -= delta
-		if _dialogue_timer <= 0.0:
-			_pop_dialogue()
 	if not _transition_busy and _active_modal == null and state != null and state.ending.is_empty():
 		_director_timer -= delta
 		if _director_timer <= 0.0:
@@ -157,19 +153,12 @@ func _tick_director() -> void:
 	_persist()
 
 func _queue_lines(lines: Array) -> void:
-	_dialogue_queue.clear()
+	var formatted: Array = []
 	for pair in lines:
 		if typeof(pair) == TYPE_ARRAY and (pair as Array).size() >= 2:
-			_dialogue_queue.append([str(pair[0]), str(pair[1]).format(_context)])
-	if not _dialogue_queue.is_empty():
-		_pop_dialogue()
-
-func _pop_dialogue() -> void:
-	if _dialogue_queue.is_empty():
-		return
-	var pair: Array = _dialogue_queue.pop_front()
-	hud.show_dialogue(str(pair[0]), str(pair[1]))
-	_dialogue_timer = 5.0
+			formatted.append([str(pair[0]), str(pair[1]).format(_context)])
+	if not formatted.is_empty():
+		hud.play_dialogue_sequence(formatted)
 
 func get_current_objective() -> String:
 	for pair in _chapter_def.get("objectives", []):
