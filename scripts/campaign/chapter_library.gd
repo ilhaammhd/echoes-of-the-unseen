@@ -109,8 +109,8 @@ static func _lap01() -> Dictionary:
 	return {
 		"id": "lap_01_awakening", "index": 1, "title": "The Awakening", "location": "ISOLATION CHAMBER",
 		"puzzle_id": "lap01_sequence", "exit_flags": ["fragment_f1", "hatch_unlocked"],
-		"room": {"size": [8.0, 8.0], "height": 3.0, "wall": "concrete", "wall_tint": [0.78, 0.80, 0.84], "floor": "floor_tile", "floor_tint": [0.8, 0.8, 0.82],
-			"light": [0.86, 0.88, 0.95], "light_energy": 1.7, "accent": [0.9, 0.12, 0.1]},
+		"room": {"size": [8.0, 8.0], "height": 3.0, "wall": "concrete", "wall_tint": [0.85, 0.87, 0.92], "floor": "floor_tile", "floor_tint": [0.85, 0.85, 0.88],
+			"light": [0.92, 0.93, 0.98], "light_energy": 2.25, "accent": [0.95, 0.16, 0.14]},
 		"spawn": [0.0, 2.8], "spawn_yaw": 0.0,
 		"intro": [["ECHO", "Welcome back. This is not your first attempt."], ["THOUGHT", "A concrete room. A telephone on a steel table is ringing."]],
 		"objectives": [
@@ -120,11 +120,11 @@ static func _lap01() -> Dictionary:
 			["fragment_f1", "Something behind the mirror frame came loose. Inspect the mirror."],
 			["", "Leave through the archive hatch."]
 		],
-		"props": [["SteelTable", [1.4, 0.45, 0.6], [1.4, 0.9, 0.8], [0.22, 0.23, 0.25]], ["Cot", [-2.8, 0.25, 2.2], [1.0, 0.5, 2.1], [0.18, 0.19, 0.2]],
-			["Lectern", [2.9, 0.55, -2.2], [0.6, 1.1, 0.5], [0.2, 0.15, 0.1]], ["PipeRun", [-3.85, 2.6, 0.0], [0.12, 0.12, 7.6], [0.3, 0.28, 0.24]]],
-		"cosmetic": [["Chair", [0.6, 0.45, 1.4], [0.5, 0.9, 0.5], [0.16, 0.16, 0.18]]],
-		"signs": [["ISOLATION 017", [0.0, 2.45, -3.88], 0.0, 0.42, [0.9, 0.9, 0.92]],
-			["A {plate_A}", [-0.9, 1.75, -3.86], 0.0, 0.32, [0.95, 0.9, 0.75]], ["B {plate_B}", [0.0, 1.75, -3.86], 0.0, 0.32, [0.95, 0.9, 0.75]], ["C {plate_C}", [0.9, 1.75, -3.86], 0.0, 0.32, [0.95, 0.9, 0.75]]],
+		"props": [["SteelTable", [1.4, 0.45, 0.6], [1.4, 0.9, 0.8], [0.28, 0.30, 0.33]], ["Cot", [-2.8, 0.25, 2.2], [1.0, 0.5, 2.1], [0.22, 0.23, 0.25]],
+			["Lectern", [2.9, 0.55, -2.2], [0.6, 1.1, 0.5], [0.26, 0.20, 0.15]], ["PipeRun", [-3.85, 2.6, 0.0], [0.12, 0.12, 7.6], [0.34, 0.32, 0.28]]],
+		"cosmetic": [["Chair", [0.6, 0.45, 1.4], [0.5, 0.9, 0.5], [0.20, 0.20, 0.23]]],
+		"signs": [["ISOLATION 017", [0.0, 2.45, -3.76], 0.0, 0.42, [0.94, 0.94, 0.96]],
+			["A {plate_A}", [-0.9, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]], ["B {plate_B}", [0.0, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]], ["C {plate_C}", [0.9, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]]],
 		"interactables": [
 			_it("phone", "Steel Table Telephone", "ANSWER TELEPHONE", [1.4, 0.98, 0.6], [0.36, 0.16, 0.28], [0.05, 0.05, 0.06], "read", {"ringing": true, "stages": [
 				_stage([["IRIS", "Do not trust the first thing that calls you by name."], ["ECHO", "Participant, confirm your return."], ["IRIS", "The plates by the hatch. Press them {phone_order}. Hurry."]], ["phone_answered"],

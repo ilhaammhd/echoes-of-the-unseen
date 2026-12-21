@@ -52,6 +52,15 @@ func _ready() -> void:
 		VoiceManager.voice_finished.connect(_on_voice_finished)
 	apply_accessibility()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if is_instance_valid(pause_overlay) and pause_overlay.visible:
+			resume_requested.emit()
+		elif is_instance_valid(drawer_overlay) and drawer_overlay.visible:
+			drawer_pressed.emit()
+		elif not (is_instance_valid(ending_overlay) and ending_overlay.visible):
+			pause_pressed.emit()
+
 func _exit_tree() -> void:
 	if SettingsManager.settings_changed.is_connected(_on_settings_changed):
 		SettingsManager.settings_changed.disconnect(_on_settings_changed)
@@ -142,17 +151,17 @@ func _build() -> void:
 	subtitle_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	subtitle_panel.offset_left = 250
 	subtitle_panel.offset_right = -290
-	subtitle_panel.offset_top = -152
+	subtitle_panel.offset_top = -164
 	subtitle_panel.offset_bottom = -28
 	subtitle_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	subtitle_panel.visible = false
 	root.add_child(subtitle_panel)
 	var sub_vb := VBoxContainer.new()
-	sub_vb.add_theme_constant_override("separation", 5)
+	sub_vb.add_theme_constant_override("separation", 6)
 	subtitle_panel.add_child(sub_vb)
 
 	var sub_hdr := HBoxContainer.new()
-	sub_hdr.add_theme_constant_override("separation", 6)
+	sub_hdr.add_theme_constant_override("separation", 8)
 	sub_vb.add_child(sub_hdr)
 
 	speaker_label = Label.new()
@@ -162,7 +171,7 @@ func _build() -> void:
 	sub_hdr.add_child(speaker_label)
 
 	subtitle_progress_lbl = Label.new()
-	subtitle_progress_lbl.add_theme_font_size_override("font_size", 11)
+	subtitle_progress_lbl.add_theme_font_size_override("font_size", 12)
 	subtitle_progress_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
 	subtitle_progress_lbl.visible = false
 	sub_hdr.add_child(subtitle_progress_lbl)
@@ -170,24 +179,27 @@ func _build() -> void:
 	rewind_btn = Button.new()
 	rewind_btn.text = "◀ Rewind"
 	rewind_btn.visible = false
-	UITheme.style_button(rewind_btn, false, 28.0)
-	rewind_btn.add_theme_font_size_override("font_size", 11)
+	rewind_btn.custom_minimum_size = Vector2(88, 38)
+	UITheme.style_button(rewind_btn, false, 38.0)
+	rewind_btn.add_theme_font_size_override("font_size", 12)
 	rewind_btn.pressed.connect(rewind_dialogue)
 	sub_hdr.add_child(rewind_btn)
 
 	replay_btn = Button.new()
 	replay_btn.text = "↺ Replay"
 	replay_btn.visible = false
-	UITheme.style_button(replay_btn, false, 28.0)
-	replay_btn.add_theme_font_size_override("font_size", 11)
+	replay_btn.custom_minimum_size = Vector2(88, 38)
+	UITheme.style_button(replay_btn, false, 38.0)
+	replay_btn.add_theme_font_size_override("font_size", 12)
 	replay_btn.pressed.connect(replay_dialogue)
 	sub_hdr.add_child(replay_btn)
 
 	next_line_btn = Button.new()
 	next_line_btn.text = "Next ▶"
 	next_line_btn.visible = false
-	UITheme.style_button(next_line_btn, false, 28.0)
-	next_line_btn.add_theme_font_size_override("font_size", 11)
+	next_line_btn.custom_minimum_size = Vector2(88, 38)
+	UITheme.style_button(next_line_btn, true, 38.0)
+	next_line_btn.add_theme_font_size_override("font_size", 12)
 	next_line_btn.pressed.connect(advance_dialogue)
 	sub_hdr.add_child(next_line_btn)
 
@@ -413,21 +425,29 @@ func open_pause_menu(is_multiplayer: bool) -> void:
 	row.add_child(_make_button("Resume", true, func() -> void: resume_requested.emit()))
 	row.add_child(_make_button("Disconnect to Main Menu" if is_multiplayer else "Save & Exit to Main Menu", false, func() -> void: exit_requested.emit()))
 	pause_overlay.visible = true
+	if is_instance_valid(subtitle_panel):
+		subtitle_panel.modulate.a = 0.0
 	touch_controls.set_input_blocked(true)
 
 func close_pause_menu() -> void:
 	_clear(pause_overlay)
 	pause_overlay.visible = false
+	if is_instance_valid(subtitle_panel) and not drawer_overlay.visible:
+		subtitle_panel.modulate.a = 1.0
 	touch_controls.set_input_blocked(drawer_overlay.visible or ending_overlay.visible)
 
 func open_drawer(content: Control) -> void:
 	if content.get_parent() != drawer_overlay:
 		drawer_overlay.add_child(content)
 	drawer_overlay.visible = true
+	if is_instance_valid(subtitle_panel):
+		subtitle_panel.modulate.a = 0.0
 	touch_controls.set_input_blocked(true)
 
 func close_drawer() -> void:
 	drawer_overlay.visible = false
+	if is_instance_valid(subtitle_panel) and not pause_overlay.visible:
+		subtitle_panel.modulate.a = 1.0
 	touch_controls.set_input_blocked(pause_overlay.visible or ending_overlay.visible)
 
 func show_ending(ending_id: String, title_text: String, summary_text: String) -> void:

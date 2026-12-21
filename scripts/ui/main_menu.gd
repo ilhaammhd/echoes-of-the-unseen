@@ -43,6 +43,16 @@ func _ready() -> void:
 		_notice_lbl.visible = true
 		SaveManager.last_load_error = ""
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if is_instance_valid(_modal_layer) and _modal_layer.visible:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_clear_modal()
+		elif is_instance_valid(_mp_sub_box) and _mp_sub_box.visible:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_mp_sub_box.visible = false
+			_primary_box.visible = true
+
 func _process(delta: float) -> void:
 	if _bg_camera and not bool(SettingsManager.get_setting("reduce_motion", false)):
 		_time += delta * 0.22
@@ -148,7 +158,11 @@ func _build_ui() -> void:
 	outer.add_child(_primary_box)
 
 	var campaign_btn := Button.new()
-	campaign_btn.text = "Experiment 017  —  12-Lap Story Campaign"
+	var camp_run := CampaignSave.load_run() if CampaignSave.has_run() else null
+	if camp_run != null:
+		campaign_btn.text = "Continue Experiment 017  (Lap %02d/12)" % clampi(camp_run.chapter, 1, 12)
+	else:
+		campaign_btn.text = "Experiment 017  —  12-Lap Story Campaign"
 	UITheme.style_frameless_menu_button(campaign_btn, true, 48.0)
 	campaign_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)

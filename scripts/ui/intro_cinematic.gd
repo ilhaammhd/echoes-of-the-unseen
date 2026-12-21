@@ -101,8 +101,14 @@ func _build_cinema_ui() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(bg)
 
-	_deck_a = _make_deck(canvas)
-	_deck_b = _make_deck(canvas)
+	var deck_holder := Control.new()
+	deck_holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	deck_holder.clip_contents = true
+	deck_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(deck_holder)
+
+	_deck_a = _make_deck(deck_holder)
+	_deck_b = _make_deck(deck_holder)
 
 	_color_wash = ColorRect.new()
 	_color_wash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -249,14 +255,16 @@ func _crossfade_to(tex: Texture2D, duration: float = 0.85, centered: bool = fals
 	incoming.position = Vector2.ZERO
 	incoming.modulate.a = 0.0
 	incoming.move_to_front()
-	if _color_wash:
-		_color_wash.move_to_front()
 
 	if _deck_tween and _deck_tween.is_valid():
 		_deck_tween.kill()
 	_deck_tween = create_tween().set_parallel(true)
 	_deck_tween.tween_property(incoming, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE)
 	_deck_tween.tween_property(outgoing, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_SINE)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_finish_intro()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept"):

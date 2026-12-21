@@ -19,6 +19,7 @@ var _stream_cache: Dictionary = {} # res:// path -> AudioStream
 var _player: AudioStreamPlayer = null
 var _tts_voice_id: String = ""
 var _tts_checked: bool = false
+var _tts_active: bool = false
 var _manual_stop: bool = false
 
 func _ready() -> void:
@@ -125,13 +126,17 @@ func speak(speaker: String, text: String) -> String:
 		return "tts"
 	return ""
 
+func _is_tts_enabled() -> bool:
+	return bool(ProjectSettings.get_setting("audio/general/text_to_speech", false)) and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH)
+
 func stop() -> void:
 	_manual_stop = true
 	if is_instance_valid(MusicDirector):
 		MusicDirector.set_voice_ducking(false)
 	if is_instance_valid(_player) and _player.playing:
 		_player.stop()
-	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+	if _tts_active and _is_tts_enabled():
+		_tts_active = false
 		DisplayServer.tts_stop()
 
 func _get_stream(path: String) -> AudioStream:
@@ -146,7 +151,7 @@ func _get_stream(path: String) -> AudioStream:
 func _speak_via_tts(speaker: String, text: String) -> bool:
 	if DisplayServer.get_name() == "headless":
 		return false
-	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+	if not _is_tts_enabled():
 		return false
 	if not _tts_checked:
 		_tts_checked = true
@@ -158,5 +163,6 @@ func _speak_via_tts(speaker: String, text: String) -> bool:
 	var vol_pct := int(clampf(float(SettingsManager.get_setting("voice_volume", 0.92)) * 100.0, 0.0, 100.0))
 	var pitch := 0.85 if speaker in ["ECHO", "VALE", "VOICE"] else 1.05
 	var rate := 0.92 if speaker in ["ECHO", "RADIO", "VALE"] else 1.0
+	_tts_active = true
 	DisplayServer.tts_speak(text, _tts_voice_id, vol_pct, pitch, rate, 0, true)
 	return true

@@ -133,10 +133,10 @@ func register_extra_button(btn: Control) -> void:
 
 func _is_point_on_button(pos: Vector2) -> bool:
 	for btn in [pause_btn, mp_btn, interact_btn]:
-		if is_instance_valid(btn) and btn.visible and btn.get_global_rect().grow(10.0).has_point(pos):
+		if is_instance_valid(btn) and btn.visible and btn.get_global_rect().grow(12.0).has_point(pos):
 			return true
 	for eb in _extra_buttons:
-		if is_instance_valid(eb) and eb.is_visible_in_tree() and eb.get_global_rect().grow(8.0).has_point(pos):
+		if is_instance_valid(eb) and eb.is_visible_in_tree() and eb.get_global_rect().grow(16.0).has_point(pos):
 			return true
 	return false
 

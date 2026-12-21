@@ -11,8 +11,9 @@ config_version=5
 [application]
 
 config/name="ECHOES OF THE UNSEEN"
-config/description="First-person psychological horror game with offline single-player Director and local Wi-Fi ENet deception multiplayer."
-config/version="1.1.0"
+config/description="First-person mystery & deduction thriller with offline single-player Director and local Wi-Fi ENet deception multiplayer."
+config/version="2.6.0"
+config/quit_on_go_back=false
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/icons/icon_512.png"
