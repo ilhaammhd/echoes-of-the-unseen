@@ -42,9 +42,9 @@ func _ready() -> void:
 
 func _build() -> void:
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	fade_rect = ColorRect.new()
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -61,15 +61,21 @@ func _build() -> void:
 	crosshair_label.text = "+"
 	crosshair_label.add_theme_font_size_override("font_size", 22)
 	crosshair_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	crosshair_label.set_anchors_preset(Control.PRESET_CENTER)
-	crosshair_label.position = Vector2(-10, -16)
+	crosshair_label.offset_left = -16.0
+	crosshair_label.offset_right = 16.0
+	crosshair_label.offset_top = -16.0
+	crosshair_label.offset_bottom = 16.0
 	crosshair_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(crosshair_label)
 
 	prompt_label = Label.new()
 	prompt_label.set_anchors_preset(Control.PRESET_CENTER)
-	prompt_label.position = Vector2(-200, 24)
-	prompt_label.size = Vector2(400, 36)
+	prompt_label.offset_left = -220.0
+	prompt_label.offset_right = 220.0
+	prompt_label.offset_top = 24.0
+	prompt_label.offset_bottom = 60.0
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt_label.add_theme_font_size_override("font_size", 15)
 	prompt_label.add_theme_color_override("font_color", UITheme.COL_TEXT)
@@ -99,7 +105,10 @@ func _build() -> void:
 
 	controls_hint_label = Label.new()
 	controls_hint_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	controls_hint_label.position = Vector2(28, -32)
+	controls_hint_label.offset_left = 28.0
+	controls_hint_label.offset_right = 760.0
+	controls_hint_label.offset_top = -34.0
+	controls_hint_label.offset_bottom = -12.0
 	controls_hint_label.text = "WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  ESC MENU"
 	controls_hint_label.add_theme_font_size_override("font_size", 12)
 	controls_hint_label.add_theme_color_override("font_color", UITheme.COL_MUTED)
@@ -218,18 +227,22 @@ func open_pause_menu(is_multiplayer: bool) -> void:
 	row.add_child(_make_button("Resume", true, func() -> void: resume_requested.emit()))
 	row.add_child(_make_button("Disconnect to Main Menu" if is_multiplayer else "Save & Exit to Main Menu", false, func() -> void: exit_requested.emit()))
 	pause_overlay.visible = true
+	touch_controls.set_input_blocked(true)
 
 func close_pause_menu() -> void:
 	_clear(pause_overlay)
 	pause_overlay.visible = false
+	touch_controls.set_input_blocked(drawer_overlay.visible or ending_overlay.visible)
 
 func open_drawer(content: Control) -> void:
 	if content.get_parent() != drawer_overlay:
 		drawer_overlay.add_child(content)
 	drawer_overlay.visible = true
+	touch_controls.set_input_blocked(true)
 
 func close_drawer() -> void:
 	drawer_overlay.visible = false
+	touch_controls.set_input_blocked(pause_overlay.visible or ending_overlay.visible)
 
 func show_ending(ending_id: String, title_text: String, summary_text: String) -> void:
 	_clear(ending_overlay)

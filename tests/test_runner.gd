@@ -100,6 +100,28 @@ func _test_single_player_offline_pause_and_subtitles() -> void:
 	main_inst._toggle_pause_menu(false)
 	_assert(not get_tree().paused, "Resuming unpauses SceneTree")
 
+	# Android touch controls regression: buttons inside viewport & real ScreenTouch/Drag moves player
+	var tc: TouchControls = main_inst.hud.touch_controls
+	tc.visible = true
+	await get_tree().process_frame
+	var vp_rect := tc.get_viewport_rect()
+	_assert(vp_rect.encloses(tc.interact_btn.get_global_rect()) and vp_rect.encloses(tc.pause_btn.get_global_rect()),
+		"Android TouchControls INTERACT (%s) and MENU (%s) sit inside viewport (%s)" % [str(tc.interact_btn.get_global_rect()), str(tc.pause_btn.get_global_rect()), str(vp_rect)])
+	var start_pos: Vector3 = main_inst.sp_session.player.global_position
+	var st_down := InputEventScreenTouch.new()
+	st_down.index = 0; st_down.pressed = true; st_down.position = Vector2(150, 540)
+	tc._input(st_down)
+	var st_drag := InputEventScreenDrag.new()
+	st_drag.index = 0; st_drag.position = Vector2(150, 470); st_drag.relative = Vector2(0, -70)
+	tc._input(st_drag)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_assert(main_inst.sp_session.player.global_position.distance_to(start_pos) > 0.01,
+		"Android ScreenTouch + ScreenDrag on left thumbstick moves the player forward")
+	var st_up := InputEventScreenTouch.new()
+	st_up.index = 0; st_up.pressed = false; st_up.position = Vector2(150, 470)
+	tc._input(st_up)
+
 	remove_child(main_inst)
 	main_inst.free()
 

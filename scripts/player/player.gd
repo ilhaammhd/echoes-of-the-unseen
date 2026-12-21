@@ -39,7 +39,7 @@ func _ready() -> void:
 	add_child(camera)
 
 	ray = RayCast3D.new()
-	ray.target_position = Vector3(0, 0, -3.2)
+	ray.target_position = Vector3(0, 0, -3.6)
 	ray.enabled = true
 	camera.add_child(ray)
 
