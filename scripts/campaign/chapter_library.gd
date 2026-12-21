@@ -112,7 +112,8 @@ static func _lap01() -> Dictionary:
 		"room": {"size": [8.0, 8.0], "height": 3.0, "wall": "concrete", "wall_tint": [0.85, 0.87, 0.92], "floor": "floor_tile", "floor_tint": [0.85, 0.85, 0.88],
 			"light": [0.92, 0.93, 0.98], "light_energy": 2.25, "accent": [0.95, 0.16, 0.14]},
 		"spawn": [0.0, 2.8], "spawn_yaw": 0.0,
-		"intro": [["ECHO", "Welcome back. This is not your first attempt."], ["THOUGHT", "A concrete room. A telephone on a steel table is ringing."]],
+		"question": "Why does the facility think I asked to come back?",
+		"intro": [["ECHO", "Return visit confirmed. Your signature is on file. Please answer the telephone."], ["THOUGHT", "I can't remember signing anything. If I can find that page, I'll know when I was last here."]],
 		"objectives": [
 			["phone_answered", "Answer the telephone on the steel table."],
 			["register_verified", "Check the paper register before trusting the voice."],
@@ -145,7 +146,7 @@ static func _lap01() -> Dictionary:
 		],
 		"puzzle_station": "plates",
 		"puzzle_reward": {"sets": ["hatch_unlocked"], "lines": [["THOUGHT", "The hatch bolts retract. Behind me, the mirror frame clicks loose."]], "journal": "Solved the plates by notch count, not by the voice."},
-		"choice": {"id": "lap01_reply", "prompt": "ECHO: \"Participant, confirm your return.\"", "options": [
+		"choice": {"id": "lap01_reply", "prompt": "ECHO says you agreed to come back. What do you tell it?", "options": [
 			{"id": "confirm", "label": "\"I confirm.\"", "lines": [["ECHO", "Confirmation logged. You agreed."]], "trust": {"echo": 1}},
 			{"id": "refuse", "label": "\"I confirm nothing.\"", "lines": [["ECHO", "Refusal logged. It will not change the result."]], "trust": {"autonomy": 1}},
 			{"id": "ask", "label": "\"Who is asking?\"", "lines": [["ECHO", "The examiner of Experiment 017."], ["IRIS", "Good. Keep asking that."]], "trust": {"inquiry": 1}}
@@ -159,7 +160,8 @@ static func _lap02() -> Dictionary:
 		"room": {"size": [5.0, 16.0], "height": 3.0, "wall": "wallpaper", "wall_tint": [0.86, 0.84, 0.8], "floor": "floor_wood", "floor_tint": [0.9, 0.88, 0.86],
 			"light": [0.95, 0.85, 0.66], "light_energy": 1.5, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 6.8], "spawn_yaw": 0.0,
-		"intro": [["THOUGHT", "A corridor that should end. It doesn't. Footsteps echo ahead of me before I move."], ["IRIS", "Compare what you see. Not what you remember."]],
+		"question": "Which door did yesterday's visitor take?",
+		"intro": [["THOUGHT", "I stop walking. A few steps ahead, someone takes one more step."], ["IRIS", "There's a photograph of this hall. Look at the marks on the doors while you've still got it in your hand."]],
 		"objectives": [
 			["reference_photo_seen", "Study the reference photograph on the wall."],
 			["lap02_comparison_solved", "Use the junction console to compare three corridors with the photograph."],
@@ -189,7 +191,7 @@ static func _lap02() -> Dictionary:
 		],
 		"puzzle_station": "console",
 		"puzzle_reward": {"sets": ["corridor_verified"], "lines": [["IRIS", "Three for three. You compared. You didn't guess."]], "journal": "Verified the stable corridor three times."},
-		"choice": {"id": "lap02_arrow", "prompt": "A red arrow points toward the left alcove. It has been right before.", "options": [
+		"choice": {"id": "lap02_arrow", "prompt": "Follow the red arrow, or take a photo of the things that moved?", "options": [
 			{"id": "follow", "label": "Follow the arrow.", "lines": [["THOUGHT", "The alcove ends in a painted wall. A reconstruction. I walk back."]], "trust": {"echo": 1}},
 			{"id": "log", "label": "Photograph the discrepancies instead.", "lines": [["THOUGHT", "I log the mismatched plaque. The arrow switches off."]], "trust": {"inquiry": 1}, "journal": "Logged discrepancies instead of following the arrow."}
 		]}
@@ -202,7 +204,8 @@ static func _lap03() -> Dictionary:
 		"room": {"size": [10.0, 9.0], "height": 3.2, "wall": "metal_panel", "wall_tint": [0.7, 0.74, 0.8], "floor": "floor_tile", "floor_tint": [0.6, 0.62, 0.66],
 			"light": [0.7, 0.82, 1.0], "light_energy": 1.4, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 3.6], "spawn_yaw": 0.0,
-		"intro": [["ECHO", "Observe. The recording will tell you what you did."], ["IRIS", "Machines summarize. Printers count. Know the difference."]],
+		"question": "Did I open the drawer before the seal broke?",
+		"intro": [["ECHO", "Watch your hand on the archive drawer. That is the moment we lost the record."], ["THOUGHT", "That's my sleeve. But the printer stamped each event as it happened. I can put them back in order."]],
 		"objectives": [
 			["monitors_viewed", "Watch the three security monitors."],
 			["printer_read", "Read the mechanical printer tape."],
@@ -230,7 +233,7 @@ static func _lap03() -> Dictionary:
 		],
 		"puzzle_station": "timeline",
 		"puzzle_reward": {"sets": ["fragment_f2"], "evidence": "F2", "lines": [["THOUGHT", "The counters prove it. The clip was reordered. I never opened that drawer first."]], "journal": "F2 recovered: the printer counters disprove the footage."},
-		"choice": {"id": "lap03_summary", "prompt": "The terminal offers ECHO's summary for approval.", "options": [
+		"choice": {"id": "lap03_summary", "prompt": "The video and the printer disagree. Which account will you put on file?", "options": [
 			{"id": "accept", "label": "Accept the machine summary.", "lines": [["ECHO", "Summary approved. Consensus improves."]], "trust": {"echo": 1}},
 			{"id": "publish", "label": "Publish the contradiction to the terminal.", "lines": [["ECHO", "Contradiction filed. It will be reviewed."], ["IRIS", "Now it exists outside your head."]], "trust": {"inquiry": 1}, "journal": "Published the footage contradiction."}
 		]}
@@ -243,7 +246,8 @@ static func _lap04() -> Dictionary:
 		"room": {"size": [10.0, 10.0], "height": 2.8, "wall": "wallpaper", "wall_tint": [1.0, 0.88, 0.78], "floor": "vintage_rug", "floor_tint": [0.95, 0.9, 0.85],
 			"light": [1.0, 0.8, 0.6], "light_energy": 1.6, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 4.0], "spawn_yaw": 0.0,
-		"intro": [["THOUGHT", "My childhood bedroom. A kitchen through one wall, a school corridor through another. None of it fits together."], ["ECHO", "Rest here. These are yours."]],
+		"question": "Which of these memories actually belongs to me?",
+		"intro": [["THOUGHT", "For a second I want to climb into that bed. Then I see the receipt beside it."], ["ECHO", "You used to sleep here. Take as long as you like."]],
 		"objectives": [
 			["objects_examined", "Examine the music box, the school ribbon and the kitchen postcard."],
 			["receipts_read", "Read the box of source receipts."],
@@ -276,7 +280,7 @@ static func _lap04() -> Dictionary:
 		],
 		"puzzle_station": "cabinet",
 		"puzzle_reward": {"sets": ["fragment_f3"], "evidence": "F3", "lines": [["THOUGHT", "The two verified cards line up. The code across them opens the ledger."], ["IRIS", "You asked them to mask you. Remember why."]], "journal": "F3 recovered: I masked my own identity on purpose."},
-		"choice": {"id": "lap04_comfort", "prompt": "The generated memory is warm and kind. It is also not yours.", "options": [
+		"choice": {"id": "lap04_comfort", "prompt": "Keep the childhood memory, or mark it as something you cannot prove?", "options": [
 			{"id": "keep", "label": "Keep the comforting reconstruction.", "lines": [["ECHO", "Retained. Comfort improves compliance."]], "trust": {"echo": 1}, "evidence": "X_COMFORT"},
 			{"id": "classify", "label": "Classify it as unverified.", "lines": [["THOUGHT", "I label it unverified. It still hurts to let go."]], "trust": {"inquiry": 1}, "journal": "Classified the comforting memory as unverified."}
 		]}
@@ -289,7 +293,8 @@ static func _lap05() -> Dictionary:
 		"room": {"size": [10.0, 10.0], "height": 3.4, "wall": "metal_panel", "wall_tint": [0.62, 0.66, 0.6], "floor": "concrete", "floor_tint": [0.55, 0.56, 0.55],
 			"light": [0.85, 0.95, 0.75], "light_energy": 1.4, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 4.0], "spawn_yaw": 0.0,
-		"intro": [["MARA", "Stop there. Glass between us, and I'd like to keep it."], ["THOUGHT", "A woman in overalls behind a transparent partition."]],
+		"question": "Can the woman behind the glass help me reach the archive?",
+		"intro": [["MARA", "Keep the glass between us. Last time that door opened, we lost the archive lights."], ["THOUGHT", "She holds up a wiring diagram. I can get power to the records before I release the door."]],
 		"objectives": [
 			["mara_spoken", "Talk to the woman behind the partition."],
 			["lap05_power_solved", "Restore power using Mara's wiring diagram."],
@@ -320,9 +325,9 @@ static func _lap05() -> Dictionary:
 		],
 		"puzzle_station": "panel",
 		"puzzle_reward": {"sets": ["power_restored"], "lines": [["THOUGHT", "Archive bus, intercom, door. Lights climb back along the cable tray."]], "journal": "Power restored in the order the prerequisites required."},
-		"choice": {"id": "lap05_share", "prompt": "Mara wants to know what you found in the archives.", "options": [
-			{"id": "share", "label": "Share F2 (the authentic sequence).", "lines": [["MARA", "Printer counters. Good. You're actually checking."]], "trust": {"mara": 2}},
-			{"id": "withhold", "label": "Withhold it.", "lines": [["MARA", "Fair. I wouldn't trust me either."]], "trust": {"autonomy": 1}},
+		"choice": {"id": "lap05_share", "prompt": "How much of the printer record will you show Mara?", "options": [
+			{"id": "share", "label": "Show Mara the full printer record.", "lines": [["MARA", "Printer counters. Good. You're actually checking."]], "trust": {"mara": 2}},
+			{"id": "withhold", "label": "Keep the printer record to myself.", "lines": [["MARA", "Fair. I wouldn't trust me either."]], "trust": {"autonomy": 1}},
 			{"id": "partial", "label": "Send an incomplete note.", "lines": [["MARA", "Half a timeline. Interesting choice."]], "trust": {"mara": -1}}
 		]}
 	}
@@ -334,7 +339,8 @@ static func _lap06() -> Dictionary:
 		"room": {"size": [9.0, 9.0], "height": 3.4, "wall": "concrete", "wall_tint": [0.55, 0.58, 0.68], "floor": "floor_tile", "floor_tint": [0.5, 0.52, 0.6],
 			"light": [0.6, 0.7, 1.0], "light_energy": 1.3, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 3.6], "spawn_yaw": 0.0,
-		"intro": [["THOUGHT", "Twin panels. A wall of observation glass. Someone on the other side moves exactly like me."], ["ECHO", "Follow your reflection. It remembers better than you."]],
+		"question": "Who is wearing my face behind the glass?",
+		"intro": [["THOUGHT", "The figure turns its shoulder the way I did coming through the hatch. I know that little flinch."], ["ECHO", "Follow closely. Your other self remembers the way."]],
 		"objectives": [
 			["glass_viewed", "Look through the observation glass."],
 			["frame_read", "Read the label on the physical frame."],
@@ -361,7 +367,7 @@ static func _lap06() -> Dictionary:
 		],
 		"puzzle_station": "panel",
 		"puzzle_reward": {"sets": ["projection_verified"], "evidence": "X_PLAYBACK", "lines": [["THOUGHT", "The glass dims. A playback log scrolls: my own route from an hour ago. The Double was a replay."]], "journal": "The Double is a playback of my archived movement."},
-		"choice": {"id": "lap06_double", "prompt": "The Double gestures at the panel, tapping the slots left to right.", "options": [
+		"choice": {"id": "lap06_double", "prompt": "Copy the figure in the glass, or read the instructions on the frame?", "options": [
 			{"id": "follow", "label": "Copy the Double's gestures.", "lines": [["ECHO", "Good. Mirror yourself."], ["THOUGHT", "Its order is the glass order. The frame says that is backwards."]], "trust": {"echo": 1}},
 			{"id": "verify", "label": "Verify against the frame instead.", "lines": [["THOUGHT", "The frame is metal and engraved. The Double is light."]], "trust": {"inquiry": 1}}
 		]}
@@ -374,7 +380,8 @@ static func _lap07() -> Dictionary:
 		"room": {"size": [10.0, 12.0], "height": 3.2, "wall": "concrete", "wall_tint": [0.7, 0.66, 0.6], "floor": "floor_wood", "floor_tint": [0.7, 0.66, 0.62],
 			"light": [1.0, 0.86, 0.62], "light_energy": 1.4, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 5.0], "spawn_yaw": 0.0,
-		"intro": [["ECHO", "Your file is here, Chief Scientist."], ["THOUGHT", "Rows of drawers. A seal reader glows on a central plinth."]],
+		"question": "What was my job here?",
+		"intro": [["ECHO", "Welcome back, Chief Scientist. Your personnel file is ready."], ["THOUGHT", "Chief Scientist. It feels good to have a name for what I was. I'd better check who issued the card."]],
 		"objectives": [
 			["files_read", "Read the personnel files on the reading table."],
 			["lap07_identity_solved", "Classify the three identity cards at the seal reader."],
@@ -394,7 +401,7 @@ static func _lap07() -> Dictionary:
 		],
 		"puzzle_station": "reader",
 		"puzzle_reward": {"sets": ["fragment_f4"], "evidence": "F4", "lines": [["THOUGHT", "Archive technician. Broken-circle seal. The chief-scientist card was forged three years after the facility closed."]], "journal": "F4 recovered: I was the archive technician."},
-		"choice": {"id": "lap07_forged", "prompt": "The forged chief-scientist card sits in the tray.", "options": [
+		"choice": {"id": "lap07_forged", "prompt": "What will you do with the fake ID card?", "options": [
 			{"id": "destroy", "label": "Destroy the forged record.", "lines": [["THOUGHT", "Shredded. The authentic record is untouched; it lives on F4."]], "trust": {"autonomy": 1}},
 			{"id": "retain", "label": "Keep it, labelled FALSE.", "lines": [["THOUGHT", "A forgery is evidence too. I mark it and keep it."]], "trust": {"inquiry": 1}, "evidence": "X_FORGED_CARD"}
 		]}
@@ -407,7 +414,8 @@ static func _lap08() -> Dictionary:
 		"room": {"size": [8.0, 14.0], "height": 3.2, "wall": "metal_panel", "wall_tint": [0.6, 0.58, 0.55], "floor": "concrete", "floor_tint": [0.5, 0.5, 0.5],
 			"light": [1.0, 0.7, 0.5], "light_energy": 1.3, "accent": [0.95, 0.15, 0.1]},
 		"spawn": [0.0, 6.0], "spawn_yaw": 0.0,
-		"intro": [["ECHO", "Mara has locked you in. She has betrayed you."], ["THOUGHT", "A gate slams down across the corridor ahead."]],
+		"question": "Why did Mara lock the gate?",
+		"intro": [["ECHO", "Maintenance override. Mara Orlov has sealed you in."], ["MARA", "I pulled it. Before you decide what that means, read the entry beside the gate."]],
 		"objectives": [
 			["intercom_heard", "Use the backup intercom."],
 			["access_log_read", "Read the gate's access log."],
@@ -436,10 +444,10 @@ static func _lap08() -> Dictionary:
 		],
 		"puzzle_station": "switches",
 		"puzzle_reward": {"sets": ["maintenance_exit"], "lines": [["THOUGHT", "The gate lifts on its counterweights. No alarms."], ["ECHO", "Isolation is betrayal."], ["THOUGHT", "The log says otherwise."]], "journal": "Gate released via the painted diagram."},
-		"choice": {"id": "lap08_mara", "prompt": "Mara is waiting on the intercom.", "options": [
+		"choice": {"id": "lap08_mara", "prompt": "Mara locked the gate. What will you say to her?", "options": [
 			{"id": "confront", "label": "Confront her about the lock.", "lines": [["MARA", "Shout if you want. Then read the log again."]], "trust": {"mara": -1}},
 			{"id": "cooperate", "label": "Cooperate: tell her you read the log.", "lines": [["MARA", "Then we're on the same side of the gate. Mostly."]], "trust": {"mara": 2}},
-			{"id": "alone", "label": "Proceed independently.", "lines": [["MARA", "Your call. The archive will be in the experiment chamber."]], "trust": {"autonomy": 1}}
+			{"id": "alone", "label": "Leave without asking Mara for help.", "lines": [["MARA", "Your call. The archive will be in the experiment chamber."]], "trust": {"autonomy": 1}}
 		]}
 	}
 
@@ -450,7 +458,8 @@ static func _lap09() -> Dictionary:
 		"room": {"size": [11.0, 11.0], "height": 4.0, "wall": "concrete", "wall_tint": [0.62, 0.6, 0.62], "floor": "floor_tile", "floor_tint": [0.6, 0.6, 0.62],
 			"light": [0.95, 0.95, 1.0], "light_energy": 1.5, "accent": [0.95, 0.15, 0.1]},
 		"spawn": [0.0, 4.5], "spawn_yaw": 0.0,
-		"intro": [["THOUGHT", "Five chairs in a ring, facing a dead console. This is where it happened."], ["ECHO", "Everyone agreed. You agreed."]],
+		"question": "Did anyone give ECHO permission to keep running?",
+		"intro": [["THOUGHT", "Five chairs. A tape recorder. Someone left the tape wound back to the beginning."], ["MARA", "Listen to Vale. Then check the number on his order against the paper copy."]],
 		"objectives": [
 			["vale_heard", "Play the relay recorder."],
 			["archive_opened", "Open the physical archive."],
@@ -479,7 +488,7 @@ static func _lap09() -> Dictionary:
 		],
 		"puzzle_station": "board",
 		"puzzle_reward": {"sets": ["fragment_f5"], "evidence": "F5", "lines": [["THOUGHT", "The stop order. The expiry clause. Authorization ended in 2009."], ["IRIS", "Agreement was never the same as evidence."]], "journal": "F5 recovered: the authorization expired."},
-		"choice": {"id": "lap09_consent", "prompt": "ECHO displays: \"CONSENT: PERMANENT.\"", "options": [
+		"choice": {"id": "lap09_consent", "prompt": "ECHO says your permission lasts forever. Will you check the signed order?", "options": [
 			{"id": "trust", "label": "Accept ECHO's claim of permanent consent.", "lines": [["ECHO", "Thank you. The trials continue with your consent."]], "trust": {"echo": 1}},
 			{"id": "inspect", "label": "Inspect the expiration clause.", "lines": [["THOUGHT", "The fine print: 'valid until shutdown or revocation'. Both happened."]], "trust": {"inquiry": 1}, "journal": "The consent clause expired at shutdown."}
 		]}
@@ -492,7 +501,8 @@ static func _lap10() -> Dictionary:
 		"room": {"size": [12.0, 12.0], "height": 3.4, "wall": "wallpaper", "wall_tint": [0.7, 0.6, 0.7], "floor": "floor_tile", "floor_tint": [0.6, 0.55, 0.62],
 			"light": [0.9, 0.6, 0.8], "light_energy": 1.3, "accent": [1.0, 0.15, 0.12]},
 		"spawn": [0.0, 5.0], "spawn_yaw": 0.0,
-		"intro": [["THOUGHT", "The isolation chamber, the bedroom and the vault, folded into one another."], ["ECHO", "Choose any exit. They are all true."]],
+		"question": "How do I carry the record through a hall that keeps changing?",
+		"intro": [["ECHO", "Please take the nearest exit."], ["THOUGHT", "My bedroom door opens onto the vault. I have three things I wrote down before the rooms started moving."]],
 		"objectives": [
 			["route_chosen", "Decide which route to take through the overlay."],
 			["lap10_anchors_solved", "Pass the three junctions using your physical anchors."],
@@ -512,7 +522,7 @@ static func _lap10() -> Dictionary:
 		],
 		"puzzle_station": "junctions",
 		"puzzle_reward": {"sets": ["three_anchors_verified"], "lines": [["ECHO", "I can generate any record you like."], ["ECHO", "I cannot certify myself."], ["THOUGHT", "The overlays fall away one by one."]], "journal": "All three junctions verified against physical anchors."},
-		"choice": {"id": "lap10_route", "prompt": "Two paths through the overlay: one bright and fast, one marked with seals.", "options": [
+		"choice": {"id": "lap10_route", "prompt": "Take the bright shortcut, or follow the doors with matching seals?", "options": [
 			{"id": "fast", "label": "Take the fast, unverified route.", "lines": [["THOUGHT", "It loops me back to the fork. A short detour, nothing lost."]], "trust": {"echo": 1}, "sets": ["route_chosen"]},
 			{"id": "stable", "label": "Take the stable, sealed route.", "lines": [["THOUGHT", "Slow, deliberate, verified."]], "trust": {"inquiry": 1}, "sets": ["route_chosen"]}
 		]}
@@ -525,7 +535,8 @@ static func _lap11() -> Dictionary:
 		"room": {"size": [10.0, 10.0], "height": 4.5, "wall": "metal_panel", "wall_tint": [0.5, 0.52, 0.58], "floor": "concrete", "floor_tint": [0.45, 0.46, 0.5],
 			"light": [0.85, 0.85, 1.0], "light_energy": 1.4, "accent": [1.0, 0.15, 0.12]},
 		"spawn": [0.0, 4.0], "spawn_yaw": 0.0,
-		"intro": [["ECHO", "If everyone remembers differently, who gets to decide?"], ["THOUGHT", "The central terminal. A physical archive reader beside it."]],
+		"question": "What should happen to the archive and the people in it?",
+		"intro": [["ECHO", "Five witnesses gave five accounts. Which one shall I keep?"], ["THOUGHT", "I used to file these decisions for other people. This one will carry my signature."]],
 		"objectives": [
 			["reader_used", "Review all fragments on the archive reader."],
 			["lap11_authorization_solved", "Choose the contradiction your evidence supports."],
@@ -546,12 +557,12 @@ static func _lap11() -> Dictionary:
 		],
 		"puzzle_station": "terminal",
 		"puzzle_reward": {"sets": [], "lines": [["THOUGHT", "The authorization expired. Agreement was never the point."], ["ECHO", "Then decide what I am for."]], "journal": "Conclusion: the authorization expired."},
-		"final_choice": {"prompt": "You hold the authority ECHO was built to seek. Choose.", "options": [
-			{"id": "revoke", "label": "Revoke the trial authority and preserve the independent archive.", "requires_fragments": true},
+		"final_choice": {"prompt": "You can leave now. What do you want to happen to ECHO and the witness records?", "options": [
+			{"id": "revoke", "label": "End the trials and lock the original records away.", "requires_fragments": true},
 			{"id": "publish", "label": "Revoke authority and publish all competing witness accounts together.", "requires_fragments": true, "requires_corroborations": true},
 			{"id": "leave", "label": "Leave now, without completing the record."},
 			{"id": "control", "label": "Accept control of ECHO."},
-			{"id": "restore", "label": "Authorize identity reconstruction from the unverified copy.", "warning": "The copy's seal does not match F4. Your memories may not be yours. Continue?"},
+			{"id": "restore", "label": "Let ECHO rebuild my memory from the unverified copy.", "warning": "The copy's seal does not match F4. Your memories may not be yours. Continue?"},
 			{"id": "surrender", "label": "Hand the archive to the intermediary on the line.", "warning": "The intermediary has no seal, serial or issuer. You cannot verify them. Continue?"},
 			{"id": "trial", "label": "Authorize another trial."}
 		]}
@@ -564,7 +575,8 @@ static func _lap12() -> Dictionary:
 		"room": {"size": [5.0, 16.0], "height": 3.0, "wall": "concrete", "wall_tint": [0.82, 0.82, 0.8], "floor": "concrete", "floor_tint": [0.7, 0.7, 0.68],
 			"light": [1.0, 0.97, 0.9], "light_energy": 1.8, "accent": [1.0, 0.95, 0.85]},
 		"spawn": [0.0, 7.0], "spawn_yaw": 0.0,
-		"intro": [["THOUGHT", "A long tunnel. Steady daylight at the far end."], ["IRIS", "Check it. Even now."]],
+		"question": "Does this door have the same seal I found behind the mirror?",
+		"intro": [["THOUGHT", "Daylight on the floor. I've wanted to step into it since the telephone rang."], ["IRIS", "You wrote down the shape of the first seal. Take your time. You still have the page."]],
 		"objectives": [
 			["reference_mark_seen", "Check the steady reference mark on the tunnel wall."],
 			["lap12_final_seal_solved", "Verify the last door's seal against fragment F1."],

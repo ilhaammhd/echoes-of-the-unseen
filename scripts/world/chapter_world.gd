@@ -69,6 +69,7 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	_tbox(_chapter_root, "BaseW", Vector3(-sx * 0.5 + 0.12, 0.08, 0.0), Vector3(0.05, 0.16, sz - 0.2), mat_trim, false)
 	_tbox(_chapter_root, "BaseE", Vector3(sx * 0.5 - 0.12, 0.08, 0.0), Vector3(0.05, 0.16, sz - 0.2), mat_trim, false)
 
+	_build_ceiling_fixtures(sx, sz, h, mat_trim, _col(rm.get("light", [0.9, 0.9, 0.85])))
 	var transparent_names: Array = ch.get("transparent", [])
 	for p in ch.get("props", []):
 		var pname := str(p[0])
@@ -167,6 +168,20 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	env.fog_density = 0.014
 	_world_env.environment = env
 	_chapter_root.add_child(_world_env)
+
+func _build_ceiling_fixtures(width: float, depth: float, height: float, trim: Material, tint: Color) -> void:
+	var diffuser := _flat_mat(tint, 0.35)
+	diffuser.emission_enabled = true
+	diffuser.emission = tint
+	diffuser.emission_energy_multiplier = 1.35
+	var fixture_width := minf(2.2, width * 0.45)
+	var count := clampi(ceili(depth / 5.0), 2, 5)
+	for i in range(count):
+		var z := depth * ((i + 0.5) / count - 0.5)
+		_tbox(_chapter_root, "CeilingRail", Vector3(0, height - 0.14, z), Vector3(width - 0.2, 0.10, 0.12), trim, false)
+		_tbox(_chapter_root, "LampHousing", Vector3(0, height - 0.21, z), Vector3(fixture_width + 0.14, 0.12, 0.44), trim, false)
+		for offset: float in [-0.11, 0.11]:
+			_tbox(_chapter_root, "Tube", Vector3(0, height - 0.28, z + offset), Vector3(fixture_width, 0.035, 0.065), diffuser, false)
 
 func clear_world() -> void:
 	_phone_ringing = false
@@ -318,6 +333,14 @@ func _make_interactable(parent: Node3D, it: Dictionary) -> StaticBody3D:
 	mi.material_override = mat
 	body.add_child(mi)
 	body.set_meta("base_material", mat)
+	if it["id"] == "register":
+		var paper := _flat_mat(Color(0.88, 0.79, 0.60), 0.92)
+		var ink := _flat_mat(Color(0.17, 0.18, 0.17), 0.85)
+		for side: float in [-1.0, 1.0]:
+			var page := _tbox(body, "Page", Vector3(side * 0.118, size.y / 2 + 0.008, 0), Vector3(0.226, 0.014, 0.36), paper, false)
+			page.rotation.z = side * -0.035
+			for line in range(5):
+				_tbox(page, "Entry", Vector3(0, 0.008, -0.10 + line * 0.043), Vector3(0.16 - (line % 3) * 0.022, 0.002, 0.004), ink, false)
 
 	# Clean floating object label so players can immediately recognize interactables in 3D space
 	var name_tag := Label3D.new()

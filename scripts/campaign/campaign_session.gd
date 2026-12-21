@@ -9,17 +9,17 @@ const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const DIRECTOR_TICK_SEC := 12.0
 
 const LAP_CLIFFHANGERS: Dictionary = {
-	1: ["YOU CAUGHT THE FIRST LIE", "Your own handwriting was in yesterday's register — and you refused to trust the phone's trap.", "NEXT — ECHO 02: THE CORRIDOR OF DOORS\nThree doors lead out of Sector B. Only one matches the physical broken-circle seal — and the hallway remembers your footsteps before you take them."],
-	2: ["THE CORRIDOR DID NOT FOOL YOU", "You tracked the real physical seal instead of the shifting hallway.", "NEXT — ECHO 03: THE SURVEILLANCE ARCHIVE\nSecurity cameras show you opening a drawer before the seal broke. Did you — or did ECHO re-cut the tape?"],
-	3: ["TIMELINE TAMPERING EXPOSED", "The mechanical printer counter proved the surveillance footage was edited.", "NEXT — ECHO 04: THE MEMORY LAB\nECHO offers you a warm childhood memory. Look closely at the dates on its receipt."],
-	4: ["MEMORY MASK UNCOVERED", "Ledger records show you voluntarily masked your own identity to return as an unbiased witness.", "NEXT — ECHO 05: THE OTHER PARTICIPANT\nSomeone is alive behind the observation glass. Her name is Mara — and she has a warning."],
-	5: ["POWER RE-ROUTED", "You wired the archive bus the way Mara drew it — outside ECHO's override.", "NEXT — ECHO 06: THE DOUBLE\nA figure wearing your silhouette is walking through the optical chamber ahead of you."],
-	6: ["THE RECONSTRUCTION BROKEN", "The Double was an archived playback of your earlier route — not another person.", "NEXT — ECHO 07: THE IDENTITY ROOM\nTwo personnel cards wait inside. One calls you Chief Scientist. Only one seal is real."],
-	7: ["TRUE IDENTITY RECOVERED", "Card VA-0017 confirms you were the Archive Technician protecting the independent record.", "NEXT — ECHO 08: THE SEALED GATE\nMaintenance engineer M. Orlov locked this gate to keep ECHO out. Check the access logs."],
-	8: ["GATE UNLOCKED", "You traced M. Orlov's real work order through the lockdown gate.", "NEXT — ECHO 09: THE CORE RELAY\nDr. Vale left a final tape recording before the 2009 shutdown — and a signed Stop Order."],
-	9: ["STOP ORDER RECOVERED", "Dr. Vale's authorization expired in 2009. ECHO has been running Experiment 017 without consent.", "NEXT — ECHO 10: THE WITNESS CHAMBER\nFive empty chairs. Five fragments. Every contradiction now points to one hidden truth."],
-	10: ["ALL FRAGMENTS ALIGNED", "Every physical anchor matches. ECHO can no longer rewrite what you proved.", "NEXT — ECHO 11: THE FINAL DECISION\nWalk into the Control Chamber. You decide whether Experiment 017 ends forever — or begins Attempt 18."],
-	11: ["DECISION RECORDED", "Your choice is locked into the archive.", "NEXT — ECHO 12: THE LAST DOOR\nStep outside and see which reality was waiting for you."]
+	1: ["Yesterday's visitor", "There it is in the register. I even crossed out a letter the way I always do.", "Someone walked out of this room yesterday. Can I follow them?"],
+	2: ["One real corridor", "The hall changed three times. The mark on the real door held its shape.", "Surveillance kept a recording. I want to see who came through."],
+	3: ["The missing seconds", "The seal broke first. Someone cut the film to put my hand on the drawer too early.", "If someone can edit a recording of me, what else have I accepted as mine?"],
+	4: ["A request in my handwriting", "In the ledger I find my own request to have my name taken out of my memory.", "There's someone on the other side of the maintenance glass. Did she know me before?"],
+	5: ["A voice on my side", "The archive lights come on first. Then the intercom. For once I can hear Mara without the glass between us.", "There's a figure in the next room. From behind, it looks exactly like me."],
+	6: ["The second silhouette", "The playback log has a start time. I'm watching a route I already walked.", "Somewhere in Personnel there's a card for the person who walked it."],
+	7: ["My old job", "Archive technician. When the witnesses disagreed, my job was to keep the original record safe.", "A gate comes down on the way to the archive. Mara has the controls."],
+	8: ["What the gate protects", "Mara closed the gate to keep the paper archive beyond ECHO's reach. I can follow the manual release through.", "Inside is the room where the trials were supposed to end."],
+	9: ["The last authorized trial", "Vale signed the stop order in 2009. My signature could bring me back once. It couldn't keep me here forever.", "I have the order. Now I have to get it to the control room."],
+	10: ["A way to the controls", "The seal, the counter and the ledger held up at all three crossings. The control room is ahead.", "Once I enter the order, whose hands do I leave the archive in?"],
+	11: ["My decision", "The terminal prints my decision. I fold the slip and put it in my pocket.", "One last door. Would I recognize the real way out?"]
 }
 
 var world: ChapterWorld
@@ -239,7 +239,7 @@ func _update_objective_beacon(next_flag: String) -> void:
 				break
 	else:
 		var pid := str(_chapter_def.get("puzzle_id", ""))
-		if next_flag == pid + "_solved":
+		if next_flag == pid + "_solved" or next_flag in _chapter_def.get("puzzle_reward", {}).get("sets", []):
 			target_id = str(_chapter_def.get("puzzle_station", ""))
 		else:
 			for it in _chapter_def.get("interactables", []):
@@ -249,7 +249,7 @@ func _update_objective_beacon(next_flag: String) -> void:
 						break
 				if not target_id.is_empty():
 					break
-				if str(it.get("kind", "")) in ["choice", "final_choice"] and next_flag.ends_with("_made"):
+				if (str(it.get("kind", "")) == "choice" and next_flag.ends_with("_made")) or (str(it.get("kind", "")) == "final_choice" and next_flag == "ending_choice_saved"):
 					target_id = str(it["id"])
 					break
 	world.set_objective_target(target_id)
@@ -587,7 +587,7 @@ func toggle_journal() -> void:
 	if _active_modal != null:
 		return
 	var modal := JournalModal.new()
-	modal.setup(state, get_current_objective())
+	modal.setup(state, str(_chapter_def["question"]) + "\nNext step: " + get_current_objective())
 	modal.closed.connect(_close_modal)
 	_show_modal(modal)
 

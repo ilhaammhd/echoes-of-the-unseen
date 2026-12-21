@@ -213,7 +213,7 @@ func _build_ui() -> void:
 		"res://assets/intro/facility_entry.jpg",
 		story_badge,
 		"EXPERIMENT 017",
-		"Investigate 12 mystery Echoes solo, cross-check spoken clues in your Case File, and unlock 7 endings.",
+		"Yesterday you signed yourself into a sealed facility. Today you wake up inside. Who brought you back?",
 		story_cta,
 		true,
 		func() -> void:
@@ -450,7 +450,7 @@ func _open_campaign_menu() -> void:
 
 	var endings := CampaignSave.unlocked_endings()
 	var info := Label.new()
-	info.text = "Offline first-person deduction thriller. 12 Echoes, seeded puzzles, immutable Case File, 7 endings (%d/7 unlocked)." % endings.size()
+	info.text = "Find out why your signature is in the register. Inspect objects with E. Open your Case File with Tab whenever you lose the thread. Endings found: %d/7." % endings.size()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", UITheme.COL_MUTED)

@@ -343,7 +343,7 @@ func _refresh_clues() -> void:
 func refresh_all() -> void:
 	var phase := VotingManager.current_phase
 	var step_str := "PHASE 1/3: EXPLORE & CLUES"
-	var guide_str := "STEP 1: Keep your screen secret! Read your role below, then tap 'Return to Room' to inspect 1–2 objects for clues."
+	var guide_str := "Lock a private prediction before discussion: who will the group vote out?  Keep your screen secret! Read your role below, then tap 'Return to Room' to inspect 1–2 objects for clues."
 	match phase:
 		VotingManager.Phase.DISCUSSION:
 			step_str = "PHASE 2/3: DISCUSS & EXPOSE"
@@ -386,8 +386,31 @@ func refresh_all() -> void:
 		lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
 		row.add_child(lbl)
 
+		if phase == VotingManager.Phase.INVESTIGATION and VotingManager.private_prediction == -1:
+			var guess := Button.new()
+			guess.text = "Predict"
+			guess.tooltip_text = "Lock in who you think the group will vote out."
+			UITheme.style_button(guess, false, 32.0)
+			guess.pressed.connect(func() -> void:
+				if VotingManager.current_phase == VotingManager.Phase.INVESTIGATION and VotingManager.private_prediction == -1:
+					VotingManager.private_prediction = pid
+					refresh_all()
+			)
+			row.add_child(guess)
+		elif VotingManager.private_prediction == pid:
+			lbl.text += "  • Your pick"
+
 		if pid != my_id:
 			if phase in [VotingManager.Phase.DISCUSSION, VotingManager.Phase.VOTING]:
+				if phase == VotingManager.Phase.DISCUSSION:
+					var ask := Button.new()
+					ask.text = "Ask"
+					ask.tooltip_text = "Ask this player to explain a clue in group chat."
+					UITheme.style_button(ask, false, 32.0)
+					ask.pressed.connect(func() -> void:
+						VotingManager.request_send_discussion(pname + ", which object backs up your story?")
+					)
+					row.add_child(ask)
 				var acc_btn := Button.new()
 				acc_btn.text = "Accuse"
 				UITheme.style_button(acc_btn, false, 32.0)
@@ -423,6 +446,9 @@ func refresh_all() -> void:
 		_outcome_box.visible = true
 		_outcome_box.clear()
 		var res := VotingManager.last_outcome
+		if VotingManager.private_prediction > 0:
+			var verdict := "You called the vote!" if VotingManager.private_prediction == int(res.get("condemned_peer_id", 0)) else "The vote went another way."
+			_outcome_box.add_text(verdict + "\n")
 		_outcome_box.append_text("[b]WINNER: " + str(res.get("winner", "")) + "[/b]\n")
 		_outcome_box.append_text(str(res.get("summary", "")) + "\n\n[b]REVEALED HIDDEN ROLES:[/b]\n")
 		for p_var in res.get("players", []):

@@ -93,7 +93,7 @@ static func _gen_lap01(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_SEQUENCE,
 		"title": "WALL PLATES A / B / C",
-		"prompt": "Press the three wall plates in the correct order. The paper register states: \"Order follows ascending embossed notch count.\"",
+		"prompt": "Count the notches on each plate. Pick the plate with one notch first, then two, then three.",
 		"items": items,
 		"length": 3,
 		"answer": answer,
@@ -134,7 +134,7 @@ static func _gen_lap02(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_ROUNDS,
 		"title": "CORRIDOR COMPARISON",
-		"prompt": "Reference photograph: chair facing the exit, clock at 03:17, plaque with a triangle above a circle.",
+		"prompt": "Use this photo for all three doors. The chair faces the exit, the clock reads 03:17, and the triangle sits above the circle.",
 		"rounds": rounds,
 		"answer": answers,
 		"hints": [
@@ -167,7 +167,7 @@ static func _gen_lap03(rng: RandomNumberGenerator, anc: Dictionary) -> Dictionar
 	return {
 		"kind": KIND_SEQUENCE,
 		"title": "SECURITY TIMELINE",
-		"prompt": "Place the three recorded events on the timeline in the order they actually happened. The monitors replay the footage; the mechanical printer stamped each event with a counter.",
+		"prompt": "What happened first? Pick the event with the lowest printer number, then pick the other two in order.",
 		"items": items,
 		"length": 3,
 		"answer": answer,
@@ -204,7 +204,7 @@ static func _gen_lap04(rng: RandomNumberGenerator, anc: Dictionary) -> Dictionar
 	return {
 		"kind": KIND_CLASSIFY,
 		"title": "MEMORY AUTHENTICITY CHECK",
-		"prompt": "Compare each memory object with its source receipt. Classify each one.",
+		"prompt": "Which objects have matching dates? Mark each one VERIFIED if its receipt matches, or GENERATED if the dates differ.",
 		"items": items,
 		"categories": [{"id": "verified", "label": "VERIFIED"}, {"id": "generated", "label": "GENERATED"}],
 		"answer": answer,
@@ -226,7 +226,7 @@ static func _gen_lap05(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_SEQUENCE,
 		"title": "POWER RESTORATION PANEL",
-		"prompt": "Mara reads the wiring diagram from behind the partition. Restore exactly three circuits in an order that satisfies every listed prerequisite.",
+		"prompt": "Which circuit needs power first? Read what each switch needs, then turn on all three in order.",
 		"items": _shuffled(switches, rng),
 		"length": 3,
 		"answer": ["archive", "intercom", "door"],
@@ -247,7 +247,7 @@ static func _gen_lap06(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_SEQUENCE,
 		"title": "OPTICAL PANEL",
-		"prompt": "The observation glass shows: %s (slot 1 to slot 4). The physical frame label reads: \"GLASS IS MIRRORED. GLASS SLOT 1 = PANEL SLOT 4.\" Enter the panel order." % "  |  ".join(pattern),
+		"prompt": "The glass shows %s from left to right. The panel faces the opposite way. Enter the symbols starting at the right end of the glass." % "  |  ".join(pattern),
 		"items": items,
 		"length": 4,
 		"answer": answer,
@@ -274,7 +274,7 @@ static func _gen_lap07(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_CLASSIFY,
 		"title": "IDENTITY RECORDS",
-		"prompt": "Compare issuer, serial and seal on each personnel card against fragments F1 and F3. Classify each card.",
+		"prompt": "Which ID cards can you trust? Check who issued each one, its number and its seal against your admission record and ledger.",
 		"items": items,
 		"categories": [{"id": "authentic", "label": "AUTHENTIC"}, {"id": "forged", "label": "FORGED"}],
 		"answer": answer,
@@ -294,7 +294,7 @@ static func _gen_lap08(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_SEQUENCE,
 		"title": "AUXILIARY RELEASE",
-		"prompt": "The wall diagram beside the gate shows the auxiliary release sequence: %s. Throw the switches in that order. There is no timer." % " -> ".join(answer),
+		"prompt": "Open the gate. Press the switches in the order painted on the wall: %s." % " -> ".join(answer),
 		"items": items,
 		"length": 3,
 		"answer": answer,
@@ -322,7 +322,7 @@ static func _gen_lap09(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_CLASSIFY,
 		"title": "CORROBORATION BOARD",
-		"prompt": "Classify each item. A CLAIM asserts something. A SOURCE is an original sealed record. A CORROBORATION is an independent record that confirms a source.",
+		"prompt": "Give each item a label. A claim tells you what someone says happened. A source is the original record. Corroboration is a second record that backs it up.",
 		"items": items,
 		"categories": [{"id": "claim", "label": "CLAIM"}, {"id": "source", "label": "SOURCE"}, {"id": "corroboration", "label": "CORROBORATION"}],
 		"answer": answer,
@@ -371,7 +371,7 @@ static func _gen_lap10(rng: RandomNumberGenerator, anc: Dictionary) -> Dictionar
 	return {
 		"kind": KIND_ROUNDS,
 		"title": "STABLE ANCHORS",
-		"prompt": "Overlapping reconstructions show conflicting exit signs. Choose the sign that matches a physical anchor you already verified. Your journal lists each anchor.",
+		"prompt": "Find the real exit at each crossing. Match the sign to the seal, printer number or ledger code in your clues.",
 		"rounds": rounds,
 		"answer": answers,
 		"hints": [
@@ -390,8 +390,8 @@ static func _gen_lap11(rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"kind": KIND_ROUNDS,
 		"title": "CENTRAL TERMINAL",
-		"prompt": "Assemble F1 to F5. Which contradiction of ECHO's claim do the five anchor fragments actually support?",
-		"rounds": [{"prompt": "Select the conclusion supported by independent, sealed evidence.", "options": opts}],
+		"prompt": "What do the five records tell you about ECHO’s permission to keep running the trials?",
+		"rounds": [{"prompt": "Choose what the signed stop order proves.", "options": opts}],
 		"answer": ["expired"],
 		"hints": [
 			"Agreement between reconstructions is not corroboration.",
@@ -407,7 +407,7 @@ static func _gen_lap12(rng: RandomNumberGenerator, anc: Dictionary) -> Dictionar
 	return {
 		"kind": KIND_ROUNDS,
 		"title": "FINAL SEAL",
-		"prompt": "Before the last door, verify its seal against the one recorded in fragment F1. The daylight beyond looks real; the seal is what you can check.",
+		"prompt": "Find the seal you saw behind the mirror. Which way did its gap point?",
 		"rounds": [{"prompt": "Which seal matches F1?", "options": opts}],
 		"answer": ["gap_" + str(anc["seal_gap"]).to_lower()],
 		"hints": [

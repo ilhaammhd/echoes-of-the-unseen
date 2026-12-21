@@ -37,6 +37,7 @@ const MAX_DISCUSSION_LOG: int = 120
 
 var current_phase: int = Phase.INACTIVE
 var phase_time_left: int = 0
+var private_prediction: int = -1
 var local_has_voted: bool = false
 var last_outcome: Dictionary = {}
 var discussion_log: Array[Dictionary] = []
@@ -69,6 +70,7 @@ func clear_voting_state() -> void:
 	current_phase = Phase.INACTIVE
 	phase_time_left = 0
 	local_has_voted = false
+	private_prediction = -1
 	last_outcome.clear()
 	discussion_log.clear()
 	_server_votes.clear()
@@ -97,6 +99,7 @@ func server_initialize_round(_peer_ids: Array[int]) -> void:
 	_server_votes.clear()
 	_server_accusations.clear()
 	discussion_log.clear()
+	private_prediction = -1
 	last_outcome.clear()
 	_chat_limiter.clear()
 	_accuse_limiter.clear()
@@ -401,6 +404,7 @@ func _rpc_reveal_outcome(result_data: Dictionary) -> void:
 @rpc("authority", "call_local", "reliable")
 func _rpc_round_restarted() -> void:
 	discussion_log.clear()
+	private_prediction = -1
 	last_outcome.clear()
 	local_has_voted = false
 	round_restarted.emit()
