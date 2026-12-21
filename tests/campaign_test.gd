@@ -15,6 +15,7 @@ func _ready() -> void:
 	_test_all_seven_endings_and_recap()
 	_test_campaign_save_roundtrip_and_isolation()
 	_test_trust_experiment_multiplayer_rules()
+	_test_voice_manager_offline_clips()
 	await _test_live_lap01_to_lap02_session()
 
 	print("-----------------------------------------------------------------------")
@@ -192,3 +193,18 @@ func _test_trust_experiment_multiplayer_rules() -> void:
 	var debrief := TrustExperiment.build_debrief(match_data, {1: "A", 2: "B", 3: "C", 4: "D", 5: "E"}, "unauthorized", "preserve", [1, 2, 3, 4, 5])
 	_assert(bool(debrief["group_success"]) and (debrief["role_results"] as Array).size() == 5,
 		"Stage 8 Debrief computes Group Outcome and separate Individual Outcomes for all 5 roles")
+
+func _test_voice_manager_offline_clips() -> void:
+	_assert(VoiceManager.get_manifest_count() >= 70,
+		"VoiceManager loads %d pre-rendered filtered horror voice clips" % VoiceManager.get_manifest_count())
+	_assert(VoiceManager.has_clip("ECHO", "Welcome back. This is not your first attempt."),
+		"VoiceManager matches Lap 01 ECHO intro to pre-rendered filtered clip")
+	_assert(VoiceManager.has_clip("IRIS", "Do not trust the first thing that calls you by name."),
+		"VoiceManager matches Lap 01 Telephone (IRIS) line to pre-rendered filtered clip")
+	_assert(VoiceManager.has_clip("RADIO", "...03:17... do not trust your first memory of the door..."),
+		"VoiceManager matches Room 404 Tube Radio broadcast to pre-rendered static-filtered clip")
+	_assert(VoiceManager.speak("ECHO", "Welcome back. This is not your first attempt.") == "clip",
+		"VoiceManager plays matching MP3 voice clip cleanly")
+	_assert(VoiceManager.speak("THOUGHT", "Silent internal thought.") == "",
+		"VoiceManager does not speak internal THOUGHT subtitles")
+	VoiceManager.stop()

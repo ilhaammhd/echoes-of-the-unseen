@@ -266,9 +266,7 @@ func _apply_event(ev: DirectorEvent, target_id: String) -> void:
 	event_triggered.emit(ev)
 
 	AudioEngine.set_tension_level(clampf(float(suspicion) / 8.0 + float(current_loop - 1) * 0.15, 0.0, 1.0))
-	if ev.speaker == "VOICE":
-		AudioEngine.play_voice_cadence(true)
-	elif ev.speaker == "THOUGHT" and ev.suspicion_delta > 0:
+	if ev.speaker == "THOUGHT" and ev.suspicion_delta > 0:
 		AudioEngine.play_voice_cadence(false)
 
 	_execute_world_effects(ev.world_effects)

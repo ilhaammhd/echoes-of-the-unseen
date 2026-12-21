@@ -155,6 +155,8 @@ func _toggle_mp_drawer(open: bool) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _exit_to_title() -> void:
+	if is_instance_valid(VoiceManager):
+		VoiceManager.stop()
 	get_tree().paused = false
 	if _is_campaign and is_instance_valid(campaign_session):
 		campaign_session.save_before_exit()

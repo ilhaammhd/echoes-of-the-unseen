@@ -191,12 +191,16 @@ func _process(_delta: float) -> void:
 func show_dialogue(speaker: String, line: String) -> void:
 	_last_story_line_ms = Time.get_ticks_msec()
 	_set_subtitle(speaker, line)
+	if is_instance_valid(VoiceManager):
+		VoiceManager.speak(speaker, line)
 
 ## Atmospheric lines are dropped if a story line is still fresh on screen.
 func show_ambient_dialogue(speaker: String, line: String) -> bool:
 	if Time.get_ticks_msec() - _last_story_line_ms < STORY_LINE_PRIORITY_MS:
 		return false
 	_set_subtitle(speaker, line)
+	if is_instance_valid(VoiceManager):
+		VoiceManager.speak(speaker, line)
 	return true
 
 func _set_subtitle(speaker: String, line: String) -> void:

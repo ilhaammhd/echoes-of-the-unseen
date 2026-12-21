@@ -129,7 +129,10 @@ func _build_audio_tab() -> void:
 		float(SettingsManager.get_setting("sfx_volume", 0.90)),
 		func(val: float) -> void: SettingsManager.set_setting("sfx_volume", val, "audio")
 	)
-	_add_slider_row(vb, "Voice Cadence Volume", 0.0, 1.0, 0.05,
+	_add_toggle_row(vb, "Spoken Voice Feedback (Phone, Radio, Intercom & ECHO)", bool(SettingsManager.get_setting("spoken_voices_enabled", true)),
+		func(on: bool) -> void: SettingsManager.set_setting("spoken_voices_enabled", on, "audio")
+	)
+	_add_slider_row(vb, "Voice Volume", 0.0, 1.0, 0.05,
 		float(SettingsManager.get_setting("voice_volume", 0.95)),
 		func(val: float) -> void: SettingsManager.set_setting("voice_volume", val, "audio")
 	)

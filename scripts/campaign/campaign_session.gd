@@ -169,9 +169,7 @@ func _pop_dialogue() -> void:
 		return
 	var pair: Array = _dialogue_queue.pop_front()
 	hud.show_dialogue(str(pair[0]), str(pair[1]))
-	if str(pair[0]) in ["ECHO", "IRIS", "MARA", "VALE"]:
-		AudioEngine.play_voice_cadence(str(pair[0]) in ["IRIS", "ECHO"])
-	_dialogue_timer = 4.2
+	_dialogue_timer = 5.0
 
 func get_current_objective() -> String:
 	for pair in _chapter_def.get("objectives", []):
