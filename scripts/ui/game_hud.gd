@@ -19,9 +19,11 @@ const STORY_LINE_PRIORITY_MS := 7000
 
 var top_status_label: Label
 var objective_label: Label
+var status_card: PanelContainer
 var controls_hint_label: Label
 var fps_label: Label
 var crosshair_label: Label
+var prompt_pill: PanelContainer
 var prompt_label: Label
 var speaker_label: Label
 var message_label: Label
@@ -46,16 +48,47 @@ func _build() -> void:
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	var vignette := TextureRect.new()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.texture = UITheme.get_vignette_texture()
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	vignette.modulate.a = 0.72
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(vignette)
+
 	fade_rect = ColorRect.new()
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade_rect.color = Color(0, 0, 0, 0)
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade_rect)
 
-	top_status_label = _make_label(root, Vector2(28, 20), 14, UITheme.COL_TEXT)
-	objective_label = _make_label(root, Vector2(28, 42), 13, UITheme.COL_ACCENT_HI)
-	objective_label.size = Vector2(820, 28)
-	fps_label = _make_label(root, Vector2(28, 66), 12, UITheme.COL_MUTED)
+	status_card = PanelContainer.new()
+	status_card.position = Vector2(22, 18)
+	status_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	root.add_child(status_card)
+
+	var st_vb := VBoxContainer.new()
+	st_vb.add_theme_constant_override("separation", 3)
+	st_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_card.add_child(st_vb)
+
+	top_status_label = Label.new()
+	top_status_label.add_theme_font_size_override("font_size", 13)
+	top_status_label.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	top_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_vb.add_child(top_status_label)
+
+	objective_label = Label.new()
+	objective_label.custom_minimum_size.x = 340
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	objective_label.add_theme_font_size_override("font_size", 13)
+	objective_label.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_vb.add_child(objective_label)
+
+	fps_label = _make_label(root, Vector2(26, 94), 12, UITheme.COL_MUTED)
 
 	crosshair_label = Label.new()
 	crosshair_label.text = "+"
@@ -70,17 +103,24 @@ func _build() -> void:
 	crosshair_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(crosshair_label)
 
+	prompt_pill = PanelContainer.new()
+	prompt_pill.set_anchors_preset(Control.PRESET_CENTER)
+	prompt_pill.offset_left = -170.0
+	prompt_pill.offset_right = 170.0
+	prompt_pill.offset_top = 26.0
+	prompt_pill.offset_bottom = 64.0
+	prompt_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_pill.visible = false
+	prompt_pill.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, false))
+	root.add_child(prompt_pill)
+
 	prompt_label = Label.new()
-	prompt_label.set_anchors_preset(Control.PRESET_CENTER)
-	prompt_label.offset_left = -220.0
-	prompt_label.offset_right = 220.0
-	prompt_label.offset_top = 24.0
-	prompt_label.offset_bottom = 60.0
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.add_theme_font_size_override("font_size", 15)
+	prompt_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	prompt_label.add_theme_font_size_override("font_size", 14)
 	prompt_label.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(prompt_label)
+	prompt_pill.add_child(prompt_label)
 
 	subtitle_panel = PanelContainer.new()
 	subtitle_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -178,10 +218,14 @@ func update_prompt(interaction_id: String, verb_text: String) -> void:
 	touch_controls.update_interact_prompt(interaction_id, verb_text)
 	if interaction_id.is_empty():
 		prompt_label.text = ""
-		crosshair_label.add_theme_color_override("font_color", Color(0.85, 0.85, 0.88, 0.65))
+		prompt_pill.visible = false
+		crosshair_label.text = "·"
+		crosshair_label.add_theme_color_override("font_color", Color(0.88, 0.88, 0.92, 0.65))
 	else:
 		var prefix := "" if SettingsManager.should_show_touch_controls() else "[E] "
 		prompt_label.text = prefix + verb_text
+		prompt_pill.visible = true
+		crosshair_label.text = "+"
 		crosshair_label.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 
 ## Fades to black, runs `midpoint`, then fades back in.
@@ -299,8 +343,13 @@ func _on_settings_changed(_category: String) -> void:
 	apply_accessibility()
 
 func apply_accessibility() -> void:
+	var hi := bool(SettingsManager.get_setting("high_contrast_ui", false))
 	message_label.add_theme_font_size_override("font_size", int(SettingsManager.get_setting("subtitle_size", 22)))
-	subtitle_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false))))
+	subtitle_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(hi, UITheme.COL_BORDER, true))
+	if is_instance_valid(status_card):
+		status_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(hi, true))
+	if is_instance_valid(prompt_pill):
+		prompt_pill.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(hi, false))
 	if message_label.text.is_empty():
 		subtitle_panel.visible = false
 	else:

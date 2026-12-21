@@ -212,6 +212,15 @@ func _reset_joystick() -> void:
 func _draw() -> void:
 	if not visible:
 		return
-	draw_circle(_joy_center, _base_radius, Color(0.05, 0.055, 0.07, 0.52))
-	draw_arc(_joy_center, _base_radius, 0.0, TAU, 48, Color(0.90, 0.90, 0.92, 0.55), 2.2)
-	draw_circle(_joy_knob, _knob_radius, Color(0.86, 0.20, 0.22, 0.85))
+	# Outer translucent pad + double hairline rim + cardinal directional notches
+	draw_circle(_joy_center, _base_radius, Color(0.03, 0.035, 0.045, 0.56))
+	draw_arc(_joy_center, _base_radius, 0.0, TAU, 48, Color(0.86, 0.88, 0.92, 0.42), 2.0)
+	draw_arc(_joy_center, _base_radius * 0.62, 0.0, TAU, 36, Color(0.86, 0.88, 0.92, 0.14), 1.0)
+	for dir in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var p1 := _joy_center + dir * (_base_radius - 10.0)
+		var p2 := _joy_center + dir * (_base_radius - 3.0)
+		draw_line(p1, p2, Color(0.92, 0.92, 0.95, 0.35), 2.0)
+	# Tactile inner thumb puck with crimson accent rim
+	draw_circle(_joy_knob, _knob_radius + 3.0, Color(0.0, 0.0, 0.0, 0.35))
+	draw_circle(_joy_knob, _knob_radius, Color(0.16, 0.045, 0.055, 0.92))
+	draw_arc(_joy_knob, _knob_radius, 0.0, TAU, 32, Color(0.94, 0.24, 0.26, 0.92), 2.4)

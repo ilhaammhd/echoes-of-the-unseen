@@ -47,10 +47,19 @@ func _build_ui() -> void:
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 
-	var vignette := ColorRect.new()
+	var vignette := TextureRect.new()
 	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vignette.color = Color(0.008, 0.009, 0.014, 0.66)
+	vignette.texture = UITheme.get_vignette_texture()
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(vignette)
+
+	var shade := ColorRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.008, 0.010, 0.015, 0.36)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(shade)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -64,9 +73,9 @@ func _build_ui() -> void:
 	margin.add_child(hbox)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(420, 0)
+	card.custom_minimum_size = Vector2(430, 0)
 	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false))))
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
 	hbox.add_child(card)
 
 	var outer := VBoxContainer.new()
