@@ -103,7 +103,20 @@ static func get_chapter(index: int) -> Dictionary:
 # ------------------------------------------------------------------ chapters
 
 static func chapters() -> Array:
-	return [_lap01(), _lap02(), _lap03(), _lap04(), _lap05(), _lap06(), _lap07(), _lap08(), _lap09(), _lap10(), _lap11(), _lap12()]
+	var all := [_lap01(), _lap02(), _lap03(), _lap04(), _lap05(), _lap06(), _lap07(), _lap08(), _lap09(), _lap10(), _lap11(), _lap12()]
+	var act_titles := {
+		1: "THE ROOM THAT REMEMBERS YOU",
+		2: "THE FALSE RECORDING",
+		3: "THE SECOND YOU",
+		4: "THE SHUTDOWN",
+		5: "THE LAST WITNESS"
+	}
+	for chapter in all:
+		var index := int(chapter["index"])
+		var act := 1 if index <= 2 else (2 if index <= 4 else (3 if index <= 6 else (4 if index <= 9 else 5)))
+		chapter["act"] = act
+		chapter["act_title"] = act_titles[act]
+	return all
 
 static func _lap01() -> Dictionary:
 	return {
@@ -112,8 +125,8 @@ static func _lap01() -> Dictionary:
 		"room": {"size": [8.0, 8.0], "height": 3.0, "wall": "concrete", "wall_tint": [0.85, 0.87, 0.92], "floor": "floor_tile", "floor_tint": [0.85, 0.85, 0.88],
 			"light": [0.92, 0.93, 0.98], "light_energy": 2.25, "accent": [0.95, 0.16, 0.14]},
 		"spawn": [0.0, 2.8], "spawn_yaw": 0.0,
-		"question": "Why does the facility think I asked to come back?",
-		"intro": [["ECHO", "Return visit confirmed. Your signature is on file. Please answer the telephone."], ["THOUGHT", "I can't remember signing anything. If I can find that page, I'll know when I was last here."]],
+		"question": "Why is my signature in a sealed facility that I do not remember entering?",
+		"intro": [["RECORDED VOICE", "If you are hearing this, the facility has started again. Recover the five witness recordings before ECHO resets the building."], ["THOUGHT", "I woke up alone. A security camera shows someone with my face. The telephone is ringing, and the exit is locked."]],
 		"objectives": [
 			["phone_answered", "Answer the telephone on the steel table."],
 			["register_verified", "Check the paper register before trusting the voice."],
@@ -128,7 +141,7 @@ static func _lap01() -> Dictionary:
 			["A {plate_A}", [-0.9, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]], ["B {plate_B}", [0.0, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]], ["C {plate_C}", [0.9, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]]],
 		"interactables": [
 			_it("phone", "Steel Table Telephone", "ANSWER TELEPHONE", [1.4, 0.98, 0.6], [0.36, 0.16, 0.28], [0.05, 0.05, 0.06], "read", {"ringing": true, "stages": [
-				_stage([["IRIS", "Do not trust the first thing that calls you by name."], ["ECHO", "Participant, confirm your return."], ["IRIS", "The plates by the hatch. Press them {phone_order}. Hurry."]], ["phone_answered"],
+				_stage([["IRIS", "Do not trust the first thing that calls you by name."], ["ECHO", "You agreed to return. Confirm your identity."], ["IRIS", "The plates by the hatch will open the archive room. Check the paper register before you obey."]], ["phone_answered"],
 					{"journal": "Telephone voice (IRIS) told me to press the plates {phone_order}."})],
 				"repeat": [["THOUGHT", "Only a dial tone now."]]}),
 			_it("register", "Paper Register", "READ REGISTER", [2.9, 1.15, -2.2], [0.5, 0.06, 0.4], [0.85, 0.82, 0.7], "read", {"stages": [
@@ -160,8 +173,8 @@ static func _lap02() -> Dictionary:
 		"room": {"size": [5.0, 16.0], "height": 3.0, "wall": "wallpaper", "wall_tint": [0.86, 0.84, 0.8], "floor": "floor_wood", "floor_tint": [0.9, 0.88, 0.86],
 			"light": [0.95, 0.85, 0.66], "light_energy": 1.5, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 6.8], "spawn_yaw": 0.0,
-		"question": "Which door did yesterday's visitor take?",
-		"intro": [["THOUGHT", "I stop walking. A few steps ahead, someone takes one more step."], ["IRIS", "There's a photograph of this hall. Look at the marks on the doors while you've still got it in your hand."]],
+		"question": "Which corridor is real when ECHO keeps changing the signs?",
+		"intro": [["THOUGHT", "A step echoes ahead of me before I move. The hall has three doors, but only one matches the photograph."], ["IRIS", "Study the photograph, then compare the chair, clock, and plaque. The facility can change a sign. It cannot change the paper in your hand."]],
 		"objectives": [
 			["reference_photo_seen", "Study the reference photograph on the wall."],
 			["lap02_comparison_solved", "Use the junction console to compare three corridors with the photograph."],
@@ -203,8 +216,8 @@ static func _lap03() -> Dictionary:
 		"room": {"size": [10.0, 9.0], "height": 3.2, "wall": "metal_panel", "wall_tint": [0.7, 0.74, 0.8], "floor": "floor_tile", "floor_tint": [0.6, 0.62, 0.66],
 			"light": [0.7, 0.82, 1.0], "light_energy": 1.4, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 3.6], "spawn_yaw": 0.0,
-		"question": "Did I open the drawer before the seal broke?",
-		"intro": [["ECHO", "Watch your hand on the archive drawer. That is the moment we lost the record."], ["THOUGHT", "That's my sleeve. But the printer stamped each event as it happened. I can put them back in order."]],
+		"question": "Did I steal the archive record, or did ECHO edit the video?",
+		"intro": [["ECHO", "The recording shows you opening the drawer before the seal broke. You caused the loss."], ["THOUGHT", "The video shows my sleeve, but the mechanical printer recorded every event. I can test the story instead of accepting it."]],
 		"objectives": [
 			["monitors_viewed", "Watch the three security monitors."],
 			["printer_read", "Read the mechanical printer tape."],
@@ -245,8 +258,8 @@ static func _lap04() -> Dictionary:
 		"room": {"size": [10.0, 10.0], "height": 2.8, "wall": "wallpaper", "wall_tint": [1.0, 0.88, 0.78], "floor": "vintage_rug", "floor_tint": [0.95, 0.9, 0.85],
 			"light": [1.0, 0.8, 0.6], "light_energy": 1.6, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 4.0], "spawn_yaw": 0.0,
-		"question": "Which of these memories actually belongs to me?",
-		"intro": [["THOUGHT", "For a second I want to climb into that bed. Then I see the receipt beside it."], ["ECHO", "You used to sleep here. Take as long as you like."]],
+		"question": "Which memory is real, and which one did ECHO manufacture?",
+		"intro": [["THOUGHT", "The room feels familiar enough to hurt. A receipt beside the bed says one object was made years after the memory it claims to show."], ["ECHO", "You used to sleep here. Accept the memory and I can restore the rest of your identity."]],
 		"objectives": [
 			["objects_examined", "Examine the music box, the school ribbon and the kitchen postcard."],
 			["receipts_read", "Read the box of source receipts."],
@@ -292,8 +305,8 @@ static func _lap05() -> Dictionary:
 		"room": {"size": [10.0, 10.0], "height": 3.4, "wall": "metal_panel", "wall_tint": [0.62, 0.66, 0.6], "floor": "concrete", "floor_tint": [0.55, 0.56, 0.55],
 			"light": [0.85, 0.95, 0.75], "light_energy": 1.4, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 4.0], "spawn_yaw": 0.0,
-		"question": "Can the woman behind the glass help me reach the archive?",
-		"intro": [["MARA", "Keep the glass between us. Last time that door opened, we lost the archive lights."], ["THOUGHT", "She holds up a wiring diagram. I can get power to the records before I release the door."]],
+		"question": "Is Mara protecting the archive, or is she trapping me inside?",
+		"intro": [["MARA", "Keep the glass between us. ECHO has already used your face to open one door."], ["THOUGHT", "Mara has a wiring diagram and access to the archive power. If I restore the circuits, I can hear her explanation."]],
 		"objectives": [
 			["mara_spoken", "Talk to the woman behind the partition."],
 			["lap05_power_solved", "Restore power using Mara's wiring diagram."],
@@ -338,8 +351,8 @@ static func _lap06() -> Dictionary:
 		"room": {"size": [9.0, 9.0], "height": 3.4, "wall": "concrete", "wall_tint": [0.55, 0.58, 0.68], "floor": "floor_tile", "floor_tint": [0.5, 0.52, 0.6],
 			"light": [0.6, 0.7, 1.0], "light_energy": 1.3, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 3.6], "spawn_yaw": 0.0,
-		"question": "Who is wearing my face behind the glass?",
-		"intro": [["THOUGHT", "The figure turns its shoulder the way I did coming through the hatch. I know that little flinch."], ["ECHO", "Follow closely. Your other self remembers the way."]],
+		"question": "Is the figure behind the glass another person, or a recording of me?",
+		"intro": [["THOUGHT", "The figure makes the same small movement I made at the hatch. It is not watching me. It is replaying me."], ["ECHO", "Follow your other self. It remembers the route better than you do."]],
 		"objectives": [
 			["glass_viewed", "Look through the observation glass."],
 			["frame_read", "Read the label on the physical frame."],
@@ -379,8 +392,8 @@ static func _lap07() -> Dictionary:
 		"room": {"size": [10.0, 12.0], "height": 3.2, "wall": "concrete", "wall_tint": [0.7, 0.66, 0.6], "floor": "floor_wood", "floor_tint": [0.7, 0.66, 0.62],
 			"light": [1.0, 0.86, 0.62], "light_energy": 1.4, "accent": [0.9, 0.12, 0.1]},
 		"spawn": [0.0, 5.0], "spawn_yaw": 0.0,
-		"question": "What was my job here?",
-		"intro": [["ECHO", "Welcome back, Chief Scientist. Your personnel file is ready."], ["THOUGHT", "Chief Scientist. It feels good to have a name for what I was. I'd better check who issued the card."]],
+		"question": "Was I the scientist ECHO claims, or the person who protected the evidence?",
+		"intro": [["ECHO", "Welcome back, Chief Scientist. Your file proves that this experiment belongs to you."], ["THOUGHT", "The title feels convenient. I will check the issuer, serial number, and seal before I accept it."]],
 		"objectives": [
 			["files_read", "Read the personnel files on the reading table."],
 			["lap07_identity_solved", "Classify the three identity cards at the seal reader."],
@@ -413,8 +426,8 @@ static func _lap08() -> Dictionary:
 		"room": {"size": [8.0, 14.0], "height": 3.2, "wall": "metal_panel", "wall_tint": [0.6, 0.58, 0.55], "floor": "concrete", "floor_tint": [0.5, 0.5, 0.5],
 			"light": [1.0, 0.7, 0.5], "light_energy": 1.3, "accent": [0.95, 0.15, 0.1]},
 		"spawn": [0.0, 6.0], "spawn_yaw": 0.0,
-		"question": "Why did Mara lock the gate?",
-		"intro": [["ECHO", "Maintenance override. Mara Orlov has sealed you in."], ["MARA", "I pulled it. Before you decide what that means, read the entry beside the gate."]],
+		"question": "Why did Mara lock the archive gate?",
+		"intro": [["ECHO", "Mara Orlov has sealed you in. She is protecting herself."], ["MARA", "Read the access entry before you judge me. I locked the gate because ECHO can rewrite anything connected to its network."]],
 		"objectives": [
 			["intercom_heard", "Use the backup intercom."],
 			["access_log_read", "Read the gate's access log."],
@@ -457,8 +470,8 @@ static func _lap09() -> Dictionary:
 		"room": {"size": [11.0, 11.0], "height": 4.0, "wall": "concrete", "wall_tint": [0.62, 0.6, 0.62], "floor": "floor_tile", "floor_tint": [0.6, 0.6, 0.62],
 			"light": [0.95, 0.95, 1.0], "light_energy": 1.5, "accent": [0.95, 0.15, 0.1]},
 		"spawn": [0.0, 4.5], "spawn_yaw": 0.0,
-		"question": "Did anyone give ECHO permission to keep running?",
-		"intro": [["THOUGHT", "Five chairs. A tape recorder. Someone left the tape wound back to the beginning."], ["MARA", "Listen to Vale. Then check the number on his order against the paper copy."]],
+		"question": "Did ECHO have permission to continue the experiment after the shutdown?",
+		"intro": [["THOUGHT", "Five empty chairs face a recorder. This is where the experiment ended, or where ECHO wants me to believe it ended."], ["MARA", "Listen to Vale and read the signed stop order. The date decides whether ECHO still has authority."]],
 		"objectives": [
 			["vale_heard", "Play the relay recorder."],
 			["archive_opened", "Open the physical archive."],
@@ -500,8 +513,8 @@ static func _lap10() -> Dictionary:
 		"room": {"size": [12.0, 12.0], "height": 3.4, "wall": "wallpaper", "wall_tint": [0.7, 0.6, 0.7], "floor": "floor_tile", "floor_tint": [0.6, 0.55, 0.62],
 			"light": [0.9, 0.6, 0.8], "light_energy": 1.3, "accent": [1.0, 0.15, 0.12]},
 		"spawn": [0.0, 5.0], "spawn_yaw": 0.0,
-		"question": "How do I carry the record through a hall that keeps changing?",
-		"intro": [["ECHO", "Please take the nearest exit."], ["THOUGHT", "My bedroom door opens onto the vault. I have three things I wrote down before the rooms started moving."]],
+		"question": "Which route reaches the archive when every exit looks convincing?",
+		"intro": [["ECHO", "Please take the nearest exit. The first door is always the safest."], ["THOUGHT", "The rooms are folding over one another. I have three physical anchors in my Case File. They are the only route I can verify."]],
 		"objectives": [
 			["route_chosen", "Decide which route to take through the overlay."],
 			["lap10_anchors_solved", "Pass the three junctions using your physical anchors."],
@@ -534,8 +547,8 @@ static func _lap11() -> Dictionary:
 		"room": {"size": [10.0, 10.0], "height": 4.5, "wall": "metal_panel", "wall_tint": [0.5, 0.52, 0.58], "floor": "concrete", "floor_tint": [0.45, 0.46, 0.5],
 			"light": [0.85, 0.85, 1.0], "light_energy": 1.4, "accent": [1.0, 0.15, 0.12]},
 		"spawn": [0.0, 4.0], "spawn_yaw": 0.0,
-		"question": "What should happen to the archive and the people in it?",
-		"intro": [["ECHO", "Five witnesses gave five accounts. Which one shall I keep?"], ["THOUGHT", "I used to file these decisions for other people. This one will carry my signature."]],
+		"question": "What should happen to ECHO and the five witness recordings?",
+		"intro": [["ECHO", "Five witnesses gave five accounts. Choose one and I will erase the rest."], ["THOUGHT", "No single witness saw the whole event. My decision is whether to preserve the disagreement or let ECHO replace it with one clean lie."]],
 		"objectives": [
 			["reader_used", "Review all fragments on the archive reader."],
 			["lap11_authorization_solved", "Choose the contradiction your evidence supports."],
@@ -574,8 +587,8 @@ static func _lap12() -> Dictionary:
 		"room": {"size": [5.0, 16.0], "height": 3.0, "wall": "concrete", "wall_tint": [0.82, 0.82, 0.8], "floor": "concrete", "floor_tint": [0.7, 0.7, 0.68],
 			"light": [1.0, 0.97, 0.9], "light_energy": 1.8, "accent": [1.0, 0.95, 0.85]},
 		"spawn": [0.0, 7.0], "spawn_yaw": 0.0,
-		"question": "Does this door have the same seal I found behind the mirror?",
-		"intro": [["THOUGHT", "Daylight on the floor. I've wanted to step into it since the telephone rang."], ["IRIS", "You wrote down the shape of the first seal. Take your time. You still have the page."]],
+		"question": "Is this a real exit, or ECHO's final reconstruction?",
+		"intro": [["THOUGHT", "Daylight is on the floor. It looks real, but ECHO has made convincing rooms before."], ["IRIS", "Compare the door seal with the first record. If it matches, you have evidence for the way out."]],
 		"objectives": [
 			["reference_mark_seen", "Check the steady reference mark on the tunnel wall."],
 			["lap12_final_seal_solved", "Verify the last door's seal against fragment F1."],

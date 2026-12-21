@@ -212,8 +212,8 @@ func _build_ui() -> void:
 	cards_row.add_child(_make_poster_card(
 		"res://assets/intro/facility_entry.jpg",
 		story_badge,
-		"EXPERIMENT 017",
-		"Yesterday you signed yourself into a sealed facility. Today you wake up inside. Who brought you back?",
+		"THE LAST WITNESS",
+		"Recover five witness recordings before ECHO resets the facility. The first recording contains your own voice.",
 		story_cta,
 		true,
 		func() -> void:
@@ -436,7 +436,7 @@ func _open_campaign_menu() -> void:
 	var top := HBoxContainer.new()
 	vb.add_child(top)
 	var hdr := Label.new()
-	hdr.text = "EXPERIMENT 017 — 12-ECHO CAMPAIGN"
+	hdr.text = "THE LAST WITNESS — 5-ACT INVESTIGATION"
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_theme_font_size_override("font_size", 18)
 	hdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
@@ -450,7 +450,7 @@ func _open_campaign_menu() -> void:
 
 	var endings := CampaignSave.unlocked_endings()
 	var info := Label.new()
-	info.text = "Find out why your signature is in the register. Inspect objects with E. Open your Case File with Tab whenever you lose the thread. Endings found: %d/7." % endings.size()
+	info.text = "Recover five witness recordings before ECHO resets the facility. Each Echo is one part of a five-act investigation. Inspect objects with E and open your Case File with Tab whenever you lose the thread. Endings found: %d/7." % endings.size()
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", UITheme.COL_MUTED)
@@ -460,7 +460,8 @@ func _open_campaign_menu() -> void:
 		var saved := CampaignSave.load_run()
 		var lap_idx := saved.chapter if saved != null else 1
 		var cont := Button.new()
-		cont.text = "Continue Campaign (Echo %02d / 12)" % lap_idx
+		var saved_chapter := ChapterLibrary.get_chapter(lap_idx)
+		cont.text = "Continue Investigation (Act %d — Echo %02d)" % [int(saved_chapter.get("act", 1)), lap_idx]
 		UITheme.style_button(cont, true, 46.0)
 		cont.pressed.connect(func() -> void:
 			AudioEngine.play_sfx("ui_click", -5.0)
@@ -470,7 +471,7 @@ func _open_campaign_menu() -> void:
 		vb.add_child(cont)
 
 	var start_new := Button.new()
-	start_new.text = "New Campaign (Echo 01 — The Awakening)"
+	start_new.text = "Start Investigation (Act 1 — The Room That Remembers You)"
 	UITheme.style_button(start_new, not CampaignSave.has_run(), 46.0)
 	start_new.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
@@ -534,14 +535,14 @@ func _open_how_to_play() -> void:
 	top.add_child(close_btn)
 
 	var intro := Label.new()
-	intro.text = "ECHOES OF THE UNSEEN is a safe, thinking-first detective thriller. No gore, no jump-scares — every puzzle has a fair, logical answer."
+	intro.text = "THE LAST WITNESS is a first-person mystery thriller. Recover five recordings, compare every claim with physical evidence, and decide whether ECHO deserves to survive."
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.add_theme_font_size_override("font_size", 13)
 	intro.add_theme_color_override("font_color", UITheme.COL_OK)
 	vb.add_child(intro)
 
 	var steps: Array[Array] = [
-		["1. EXPLORE & LISTEN",
+		["1. FOLLOW THE CASE",
 		"• Android: Drag the left thumbstick to walk, drag the right side of the screen to look around, aim the center dot at any object, and tap the red action button.\n• PC: WASD to move, Mouse to look, E to interact, Tab for Case File, Esc for Menu.\n• Phones, radios, intercoms, and speakers answer back with spoken voice clues."],
 		["2. VERIFY IN YOUR CASE FILE",
 		"• Do not blindly trust the first voice or any red [ECHO LABEL] screen — machines can reorder footage or suggest wrong codes.\n• Open CASE FILE (top-right button or Tab) to compare claims against physical anchors: embossed notches, broken-circle seals, mechanical printer counters, and paper registers."],

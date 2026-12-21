@@ -7,6 +7,7 @@ extends Node
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const DIRECTOR_TICK_SEC := 12.0
+const CASE_MISSION := "RECOVER THE FIVE WITNESS RECORDINGS BEFORE ECHO RESETS THE FACILITY"
 
 const LAP_CLIFFHANGERS: Dictionary = {
 	1: ["Yesterday's visitor", "There it is in the register. I even crossed out a letter the way I always do.", "Someone walked out of this room yesterday. Can I follow them?"],
@@ -222,10 +223,10 @@ func _refresh_hud() -> void:
 		elif next_flag.is_empty():
 			next_flag = fl
 	var step_num := mini(done_steps + 1, maxi(objs.size(), 1))
-	hud.set_status("ECHO %02d/12 — %s%s  |  CLUES %d/5  |  STEP %d/%d" % [
-		state.chapter, str(_chapter_def.get("title", "")).to_upper(), tag, state.fragment_count(), step_num, maxi(objs.size(), 1)
+	hud.set_status("ACT %d — %s  |  ECHO %02d/12%s  |  RECORDINGS %d/5" % [
+		int(_chapter_def.get("act", 1)), str(_chapter_def.get("act_title", "THE LAST WITNESS")), state.chapter, tag, state.fragment_count()
 	])
-	hud.set_objective("GOAL: " + get_current_objective())
+	hud.set_objective("CASE: " + CASE_MISSION + "\nNEXT: " + get_current_objective())
 	_update_objective_beacon(next_flag)
 
 func _update_objective_beacon(next_flag: String) -> void:
