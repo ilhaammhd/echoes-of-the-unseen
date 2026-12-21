@@ -93,29 +93,72 @@ func _build_ui() -> void:
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(page)
 
-	# Top atmospheric status micro-line
+	# Top atmospheric status bar + clean utility pills (keeps Play buttons uncluttered)
 	var top_bar := HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 8)
 	page.add_child(top_bar)
 	var rec_lbl := Label.new()
 	rec_lbl.text = "● REC  04:04   //   EXPERIMENT 017"
+	rec_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rec_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rec_lbl.add_theme_font_size_override("font_size", 11)
 	rec_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	top_bar.add_child(rec_lbl)
+
+	var top_utils := HBoxContainer.new()
+	top_utils.add_theme_constant_override("separation", 8)
+	top_bar.add_child(top_utils)
+
+	var howto_btn := Button.new()
+	howto_btn.text = "How to Play"
+	UITheme.style_button(howto_btn, false, 36.0)
+	howto_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_how_to_play()
+	)
+	top_utils.add_child(howto_btn)
+
+	var intro_btn := Button.new()
+	intro_btn.text = "Intro Film"
+	UITheme.style_button(intro_btn, false, 36.0)
+	intro_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_transition_and_call(func() -> void: GameManager.play_intro_cinematic(false))
+	)
+	top_utils.add_child(intro_btn)
+
+	var settings_btn := Button.new()
+	settings_btn.text = "Settings"
+	UITheme.style_button(settings_btn, false, 36.0)
+	settings_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_settings()
+	)
+	top_utils.add_child(settings_btn)
+
+	var exit_btn := Button.new()
+	exit_btn.text = "Exit"
+	UITheme.style_button(exit_btn, false, 36.0)
+	exit_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		get_tree().quit()
+	)
+	top_utils.add_child(exit_btn)
 
 	var spacer_top := Control.new()
 	spacer_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(spacer_top)
 
-	# Frameless left-aligned title & navigation column
+	# Frameless left-aligned title & clear mode cards
 	var outer := VBoxContainer.new()
 	_menu_card = outer
-	outer.custom_minimum_size = Vector2(460, 0)
+	outer.custom_minimum_size = Vector2(540, 0)
 	outer.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	outer.add_theme_constant_override("separation", 12)
 	page.add_child(outer)
 
 	var subtitle := Label.new()
-	subtitle.text = "MYSTERY & DEDUCTION THRILLER  •  ARCHIVE EDITION"
+	subtitle.text = "MYSTERY & DEDUCTION THRILLER  •  NO GORE  •  NO JUMP-SCARES"
 	subtitle.add_theme_font_size_override("font_size", 11)
 	subtitle.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	outer.add_child(subtitle)
@@ -128,7 +171,7 @@ func _build_ui() -> void:
 	if logo_tex is Texture2D:
 		var logo_rect := TextureRect.new()
 		logo_rect.texture = logo_tex
-		logo_rect.custom_minimum_size = Vector2(76, 76)
+		logo_rect.custom_minimum_size = Vector2(78, 78)
 		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		brand_row.add_child(logo_rect)
@@ -139,8 +182,15 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	brand_row.add_child(title)
 
+	var tagline := Label.new()
+	tagline.text = "Voices can lie. Physical proof never does. Solve 12 Echoes solo — or expose the liar with friends."
+	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tagline.add_theme_font_size_override("font_size", 13)
+	tagline.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	outer.add_child(tagline)
+
 	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(220, 2)
+	sep.custom_minimum_size = Vector2(260, 2)
 	sep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	sep.color = Color(0.88, 0.20, 0.22, 0.85)
 	outer.add_child(sep)
@@ -152,27 +202,38 @@ func _build_ui() -> void:
 	_notice_lbl.visible = false
 	outer.add_child(_notice_lbl)
 
-	# --- Primary Menu (Frameless Cinematic Noir) ---
+	# --- Primary Menu: 2 Unmistakable Hero Mode Cards + Subtle Bonus Demo Row ---
 	_primary_box = VBoxContainer.new()
-	_primary_box.add_theme_constant_override("separation", 6)
+	_primary_box.add_theme_constant_override("separation", 10)
 	outer.add_child(_primary_box)
 
-	var campaign_btn := Button.new()
 	var camp_run := CampaignSave.load_run() if CampaignSave.has_run() else null
-	if camp_run != null:
-		campaign_btn.text = "Continue Experiment 017  (Echo %02d/12)" % clampi(camp_run.chapter, 1, 12)
-	else:
-		campaign_btn.text = "Experiment 017  —  12-Echo Story Campaign"
-	UITheme.style_frameless_menu_button(campaign_btn, true, 48.0)
-	campaign_btn.pressed.connect(func() -> void:
+	var story_badge := "SAVED PROGRESS  •  ECHO %02d / 12" % clampi(camp_run.chapter, 1, 12) if camp_run != null else "START HERE  •  SOLO OFFLINE"
+	var story_title := "▶  CONTINUE STORY — ECHO %02d" % clampi(camp_run.chapter, 1, 12) if camp_run != null else "▶  PLAY STORY — EXPERIMENT 017"
+	var story_sub := "12 Mystery Echoes  •  Spoken Clues  •  Case File  •  7 Endings"
+	_primary_box.add_child(_make_mode_card(story_badge, story_title, story_sub, true, func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_open_campaign_menu()
-	)
-	_primary_box.add_child(campaign_btn)
+	))
+
+	_primary_box.add_child(_make_mode_card(
+		"2–5 FRIENDS  •  SAME WI-FI",
+		"PLAY WITH FRIENDS — LOCAL WI-FI",
+		"Secret Roles  •  Conflicting Clues  •  Accuse & Vote Together",
+		false,
+		func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_show_multiplayer_submenu(true)
+	))
+
+	var bonus_row := HBoxContainer.new()
+	bonus_row.add_theme_constant_override("separation", 8)
+	_primary_box.add_child(bonus_row)
 
 	var new_game_btn := Button.new()
-	new_game_btn.text = "New Game  (Room 404 Prologue)"
-	UITheme.style_frameless_menu_button(new_game_btn, false, 44.0)
+	new_game_btn.text = "Short Demo: Room 404 Prologue"
+	new_game_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UITheme.style_button(new_game_btn, false, 38.0)
 	new_game_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		if SaveManager.has_active_run():
@@ -180,96 +241,53 @@ func _build_ui() -> void:
 		else:
 			_transition_and_call(func() -> void: GameManager.start_single_player_new())
 	)
-	_primary_box.add_child(new_game_btn)
+	bonus_row.add_child(new_game_btn)
 
 	_continue_btn = Button.new()
 	_continue_btn.text = "Continue Room 404"
-	UITheme.style_frameless_menu_button(_continue_btn, true, 44.0)
+	UITheme.style_button(_continue_btn, true, 38.0)
 	_continue_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_transition_and_call(func() -> void: GameManager.start_single_player_continue())
 	)
-	_primary_box.add_child(_continue_btn)
+	bonus_row.add_child(_continue_btn)
 	_refresh_continue_visibility()
-
-	var mp_btn := Button.new()
-	mp_btn.text = "Multiplayer  (Local Wi-Fi)"
-	UITheme.style_frameless_menu_button(mp_btn, false, 44.0)
-	mp_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		_show_multiplayer_submenu(true)
-	)
-	_primary_box.add_child(mp_btn)
-
-	var howto_btn := Button.new()
-	howto_btn.text = "How to Play"
-	UITheme.style_frameless_menu_button(howto_btn, false, 42.0)
-	howto_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		_open_how_to_play()
-	)
-	_primary_box.add_child(howto_btn)
-
-	var intro_btn := Button.new()
-	intro_btn.text = "Watch Intro Film  (Experiment 017)"
-	UITheme.style_frameless_menu_button(intro_btn, false, 42.0)
-	intro_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		_transition_and_call(func() -> void: GameManager.play_intro_cinematic(false))
-	)
-	_primary_box.add_child(intro_btn)
-
-	var settings_btn := Button.new()
-	settings_btn.text = "Settings & Accessibility"
-	UITheme.style_frameless_menu_button(settings_btn, false, 42.0)
-	settings_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		_open_settings()
-	)
-	_primary_box.add_child(settings_btn)
-
-	var exit_btn := Button.new()
-	exit_btn.text = "Exit"
-	UITheme.style_frameless_menu_button(exit_btn, false, 42.0)
-	exit_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		get_tree().quit()
-	)
-	_primary_box.add_child(exit_btn)
 
 	# --- Multiplayer Submenu (Host Game / Join Game / Back) ---
 	_mp_sub_box = VBoxContainer.new()
-	_mp_sub_box.add_theme_constant_override("separation", 8)
+	_mp_sub_box.add_theme_constant_override("separation", 10)
 	_mp_sub_box.visible = false
 	outer.add_child(_mp_sub_box)
 
 	var mp_header := Label.new()
 	mp_header.text = "LOCAL WI-FI  //  THE TRUST EXPERIMENT (2–5 PLAYERS)"
 	mp_header.add_theme_font_size_override("font_size", 11)
-	mp_header.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	mp_header.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	_mp_sub_box.add_child(mp_header)
 
-	var host_btn := Button.new()
-	host_btn.text = "Host Local Wi-Fi Game"
-	UITheme.style_frameless_menu_button(host_btn, true, 46.0)
-	host_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		_open_lobby_modal(true)
-	)
-	_mp_sub_box.add_child(host_btn)
+	_mp_sub_box.add_child(_make_mode_card(
+		"CREATE A SESSION",
+		"HOST LOCAL WI-FI GAME",
+		"Start a server on your phone and share your local IP & Room Code",
+		true,
+		func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_open_lobby_modal(true)
+	))
 
-	var join_btn := Button.new()
-	join_btn.text = "Join Local Wi-Fi Game"
-	UITheme.style_frameless_menu_button(join_btn, false, 46.0)
-	join_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		_open_lobby_modal(false)
-	)
-	_mp_sub_box.add_child(join_btn)
+	_mp_sub_box.add_child(_make_mode_card(
+		"CONNECT TO HOST",
+		"JOIN LOCAL WI-FI GAME",
+		"Enter your friend's local IP address and port on the same Wi-Fi",
+		false,
+		func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_open_lobby_modal(false)
+	))
 
 	var back_btn := Button.new()
-	back_btn.text = "Back"
-	UITheme.style_frameless_menu_button(back_btn, false, 42.0)
+	back_btn.text = "← Back to Main Menu"
+	UITheme.style_button(back_btn, false, 40.0)
 	back_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_show_multiplayer_submenu(false)
@@ -538,6 +556,68 @@ func _open_how_to_play() -> void:
 	_modal_layer.visible = true
 	if is_instance_valid(_menu_card):
 		_menu_card.visible = false
+
+func _make_mode_card(badge_txt: String, title_txt: String, sub_txt: String, is_primary: bool, cb: Callable) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(540, 84)
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.18, 0.04, 0.05, 0.84) if is_primary else Color(0.06, 0.065, 0.08, 0.80)
+	normal.border_color = Color(0.92, 0.22, 0.24, 0.92) if is_primary else Color(0.32, 0.35, 0.42, 0.65)
+	normal.border_width_left = 4 if is_primary else 2
+	normal.border_width_top = 1
+	normal.border_width_right = 1
+	normal.border_width_bottom = 1
+	normal.corner_radius_top_left = 8
+	normal.corner_radius_top_right = 8
+	normal.corner_radius_bottom_left = 8
+	normal.corner_radius_bottom_right = 8
+	var hover := normal.duplicate()
+	hover.bg_color = Color(0.28, 0.06, 0.075, 0.94) if is_primary else Color(0.11, 0.12, 0.15, 0.92)
+	hover.border_color = Color(1.0, 0.34, 0.36, 1.0) if is_primary else Color(0.75, 0.78, 0.86, 0.9)
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_stylebox_override("focus", hover)
+
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_theme_constant_override("margin_left", 18)
+	pad.add_theme_constant_override("margin_right", 16)
+	pad.add_theme_constant_override("margin_top", 10)
+	pad.add_theme_constant_override("margin_bottom", 10)
+	btn.add_child(pad)
+
+	var vb := VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 3)
+	pad.add_child(vb)
+
+	var b_lbl := Label.new()
+	b_lbl.text = badge_txt
+	b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b_lbl.add_theme_font_size_override("font_size", 10)
+	b_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI if is_primary else UITheme.COL_OK)
+	vb.add_child(b_lbl)
+
+	var t_lbl := Label.new()
+	t_lbl.text = title_txt
+	t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t_lbl.add_theme_font_size_override("font_size", 17)
+	t_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	vb.add_child(t_lbl)
+
+	var s_lbl := Label.new()
+	s_lbl.text = sub_txt
+	s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s_lbl.add_theme_font_size_override("font_size", 12)
+	s_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	vb.add_child(s_lbl)
+
+	btn.pressed.connect(cb)
+	return btn
 
 func _launch_first_time_intro() -> void:
 	GameManager.play_intro_cinematic(true)
