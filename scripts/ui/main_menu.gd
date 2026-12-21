@@ -83,35 +83,61 @@ func _build_ui() -> void:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 72)
-	margin.add_theme_constant_override("margin_right", 64)
-	margin.add_theme_constant_override("margin_top", 54)
-	margin.add_theme_constant_override("margin_bottom", 40)
+	margin.add_theme_constant_override("margin_left", 44)
+	margin.add_theme_constant_override("margin_right", 44)
+	margin.add_theme_constant_override("margin_top", 26)
+	margin.add_theme_constant_override("margin_bottom", 22)
 	canvas.add_child(margin)
 
 	var page := VBoxContainer.new()
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 16)
 	margin.add_child(page)
 
-	# Top atmospheric status bar + clean utility pills (keeps Play buttons uncluttered)
+	# --- Clean Top Bar: Brand Logo + Title on Left, Utility Pills on Right ---
 	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 8)
+	top_bar.add_theme_constant_override("separation", 12)
 	page.add_child(top_bar)
-	var rec_lbl := Label.new()
-	rec_lbl.text = "● REC  04:04   //   EXPERIMENT 017"
-	rec_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rec_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	rec_lbl.add_theme_font_size_override("font_size", 11)
-	rec_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-	top_bar.add_child(rec_lbl)
+
+	var brand_row := HBoxContainer.new()
+	brand_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brand_row.add_theme_constant_override("separation", 14)
+	top_bar.add_child(brand_row)
+
+	var logo_tex := load("res://assets/icons/icon_192.png")
+	if logo_tex is Texture2D:
+		var logo_rect := TextureRect.new()
+		logo_rect.texture = logo_tex
+		logo_rect.custom_minimum_size = Vector2(54, 54)
+		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		brand_row.add_child(logo_rect)
+
+	var title_vb := VBoxContainer.new()
+	title_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_vb.add_theme_constant_override("separation", 2)
+	brand_row.add_child(title_vb)
+
+	var title := Label.new()
+	title.text = "E C H O E S   O F   T H E   U N S E E N"
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	title_vb.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "● REC  04:04   //   MYSTERY & DEDUCTION THRILLER   •   NO GORE • NO JUMP-SCARES"
+	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	title_vb.add_child(subtitle)
 
 	var top_utils := HBoxContainer.new()
+	top_utils.alignment = BoxContainer.ALIGNMENT_END
 	top_utils.add_theme_constant_override("separation", 8)
 	top_bar.add_child(top_utils)
 
 	var howto_btn := Button.new()
 	howto_btn.text = "How to Play"
-	UITheme.style_button(howto_btn, false, 36.0)
+	UITheme.style_button(howto_btn, false, 38.0)
 	howto_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_open_how_to_play()
@@ -120,7 +146,7 @@ func _build_ui() -> void:
 
 	var intro_btn := Button.new()
 	intro_btn.text = "Intro Film"
-	UITheme.style_button(intro_btn, false, 36.0)
+	UITheme.style_button(intro_btn, false, 38.0)
 	intro_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_transition_and_call(func() -> void: GameManager.play_intro_cinematic(false))
@@ -129,7 +155,7 @@ func _build_ui() -> void:
 
 	var settings_btn := Button.new()
 	settings_btn.text = "Settings"
-	UITheme.style_button(settings_btn, false, 36.0)
+	UITheme.style_button(settings_btn, false, 38.0)
 	settings_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_open_settings()
@@ -138,147 +164,139 @@ func _build_ui() -> void:
 
 	var exit_btn := Button.new()
 	exit_btn.text = "Exit"
-	UITheme.style_button(exit_btn, false, 36.0)
+	UITheme.style_button(exit_btn, false, 38.0)
 	exit_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		get_tree().quit()
 	)
 	top_utils.add_child(exit_btn)
 
-	var spacer_top := Control.new()
-	spacer_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(spacer_top)
-
-	# Frameless left-aligned title & clear mode cards
+	# --- Main Center Stage (Hidden automatically when a modal opens) ---
 	var outer := VBoxContainer.new()
 	_menu_card = outer
-	outer.custom_minimum_size = Vector2(540, 0)
-	outer.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.alignment = BoxContainer.ALIGNMENT_CENTER
 	outer.add_theme_constant_override("separation", 12)
 	page.add_child(outer)
 
-	var subtitle := Label.new()
-	subtitle.text = "MYSTERY & DEDUCTION THRILLER  •  NO GORE  •  NO JUMP-SCARES"
-	subtitle.add_theme_font_size_override("font_size", 11)
-	subtitle.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-	outer.add_child(subtitle)
-
-	var brand_row := HBoxContainer.new()
-	brand_row.add_theme_constant_override("separation", 16)
-	outer.add_child(brand_row)
-
-	var logo_tex := load("res://assets/icons/icon_192.png")
-	if logo_tex is Texture2D:
-		var logo_rect := TextureRect.new()
-		logo_rect.texture = logo_tex
-		logo_rect.custom_minimum_size = Vector2(78, 78)
-		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		brand_row.add_child(logo_rect)
-
-	var title := Label.new()
-	title.text = "E C H O E S\nO F   T H E   U N S E E N"
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", UITheme.COL_TEXT)
-	brand_row.add_child(title)
-
-	var tagline := Label.new()
-	tagline.text = "Voices can lie. Physical proof never does. Solve 12 Echoes solo — or expose the liar with friends."
-	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tagline.add_theme_font_size_override("font_size", 13)
-	tagline.add_theme_color_override("font_color", UITheme.COL_MUTED)
-	outer.add_child(tagline)
-
-	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(260, 2)
-	sep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	sep.color = Color(0.88, 0.20, 0.22, 0.85)
-	outer.add_child(sep)
-
 	_notice_lbl = Label.new()
+	_notice_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_notice_lbl.add_theme_font_size_override("font_size", 13)
 	_notice_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	_notice_lbl.visible = false
 	outer.add_child(_notice_lbl)
 
-	# --- Primary Menu: 2 Unmistakable Hero Mode Cards + Subtle Bonus Demo Row ---
+	# --- Primary View: 3 Side-by-Side Illustrated Poster Mode Cards ---
 	_primary_box = VBoxContainer.new()
-	_primary_box.add_theme_constant_override("separation", 10)
+	_primary_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_primary_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_primary_box.add_theme_constant_override("separation", 12)
 	outer.add_child(_primary_box)
 
+	var tagline := Label.new()
+	tagline.text = "CHOOSE HOW TO INVESTIGATE  —  VOICES CAN LIE. PHYSICAL PROOF NEVER DOES."
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tagline.add_theme_font_size_override("font_size", 12)
+	tagline.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	_primary_box.add_child(tagline)
+
+	var cards_row := HBoxContainer.new()
+	cards_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards_row.add_theme_constant_override("separation", 18)
+	_primary_box.add_child(cards_row)
+
 	var camp_run := CampaignSave.load_run() if CampaignSave.has_run() else null
-	var story_badge := "SAVED PROGRESS  •  ECHO %02d / 12" % clampi(camp_run.chapter, 1, 12) if camp_run != null else "START HERE  •  SOLO OFFLINE"
-	var story_title := "▶  CONTINUE STORY — ECHO %02d" % clampi(camp_run.chapter, 1, 12) if camp_run != null else "▶  PLAY STORY — EXPERIMENT 017"
-	var story_sub := "12 Mystery Echoes  •  Spoken Clues  •  Case File  •  7 Endings"
-	_primary_box.add_child(_make_mode_card(story_badge, story_title, story_sub, true, func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		_open_campaign_menu()
+	var story_badge := "SAVED  •  ECHO %02d / 12" % clampi(camp_run.chapter, 1, 12) if camp_run != null else "SOLO OFFLINE  •  12 ECHOES"
+	var story_cta := "▶  CONTINUE ECHO %02d" % clampi(camp_run.chapter, 1, 12) if camp_run != null else "▶  PLAY STORY"
+	cards_row.add_child(_make_poster_card(
+		"res://assets/intro/facility_entry.jpg",
+		story_badge,
+		"EXPERIMENT 017",
+		"Investigate 12 mystery Echoes solo, cross-check spoken clues in your Case File, and unlock 7 endings.",
+		story_cta,
+		true,
+		func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_open_campaign_menu()
 	))
 
-	_primary_box.add_child(_make_mode_card(
+	cards_row.add_child(_make_poster_card(
+		"res://assets/intro/shot_06_printer_chairs.jpg",
 		"2–5 FRIENDS  •  SAME WI-FI",
-		"PLAY WITH FRIENDS — LOCAL WI-FI",
-		"Secret Roles  •  Conflicting Clues  •  Accuse & Vote Together",
+		"THE TRUST EXPERIMENT",
+		"Play together over local Wi-Fi with secret roles, conflicting clues, shared Evidence Board & voting.",
+		"PLAY WITH FRIENDS",
 		false,
 		func() -> void:
 			AudioEngine.play_sfx("ui_click", -5.0)
 			_show_multiplayer_submenu(true)
 	))
 
-	var bonus_row := HBoxContainer.new()
-	bonus_row.add_theme_constant_override("separation", 8)
-	_primary_box.add_child(bonus_row)
-
-	var new_game_btn := Button.new()
-	new_game_btn.text = "Short Demo: Room 404 Prologue"
-	new_game_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UITheme.style_button(new_game_btn, false, 38.0)
-	new_game_btn.pressed.connect(func() -> void:
-		AudioEngine.play_sfx("ui_click", -5.0)
-		if SaveManager.has_active_run():
-			_open_confirm_new_game()
-		else:
-			_transition_and_call(func() -> void: GameManager.start_single_player_new())
-	)
-	bonus_row.add_child(new_game_btn)
+	cards_row.add_child(_make_poster_card(
+		"res://assets/intro/isolation_phone.jpg",
+		"SHORT DEMO  •  OFFLINE",
+		"ROOM 404 PROLOGUE",
+		"A compact standalone mystery inside one locked room with a ringing rotary phone and radio clues.",
+		"PLAY PROLOGUE",
+		false,
+		func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			if SaveManager.has_active_run():
+				_open_confirm_new_game()
+			else:
+				_transition_and_call(func() -> void: GameManager.start_single_player_new())
+	))
 
 	_continue_btn = Button.new()
-	_continue_btn.text = "Continue Room 404"
-	UITheme.style_button(_continue_btn, true, 38.0)
+	_continue_btn.text = "▶  Continue Saved Room 404 Prologue"
+	_continue_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UITheme.style_button(_continue_btn, false, 36.0)
 	_continue_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_transition_and_call(func() -> void: GameManager.start_single_player_continue())
 	)
-	bonus_row.add_child(_continue_btn)
+	_primary_box.add_child(_continue_btn)
 	_refresh_continue_visibility()
 
-	# --- Multiplayer Submenu (Host Game / Join Game / Back) ---
+	# --- Multiplayer Submenu: 2 Illustrated Poster Cards (Host / Join) ---
 	_mp_sub_box = VBoxContainer.new()
-	_mp_sub_box.add_theme_constant_override("separation", 10)
+	_mp_sub_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_mp_sub_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_mp_sub_box.add_theme_constant_override("separation", 14)
 	_mp_sub_box.visible = false
 	outer.add_child(_mp_sub_box)
 
 	var mp_header := Label.new()
-	mp_header.text = "LOCAL WI-FI  //  THE TRUST EXPERIMENT (2–5 PLAYERS)"
-	mp_header.add_theme_font_size_override("font_size", 11)
+	mp_header.text = "LOCAL WI-FI MULTIPLAYER  //  THE TRUST EXPERIMENT (2–5 PLAYERS ON SAME WI-FI)"
+	mp_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mp_header.add_theme_font_size_override("font_size", 12)
 	mp_header.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	_mp_sub_box.add_child(mp_header)
 
-	_mp_sub_box.add_child(_make_mode_card(
+	var mp_cards := HBoxContainer.new()
+	mp_cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mp_cards.add_theme_constant_override("separation", 20)
+	_mp_sub_box.add_child(mp_cards)
+
+	mp_cards.add_child(_make_poster_card(
+		"res://assets/intro/shot_01_dr_vale.jpg",
 		"CREATE A SESSION",
 		"HOST LOCAL WI-FI GAME",
-		"Start a server on your phone and share your local IP & Room Code",
+		"Start a private local server on your device and share your Wi-Fi IP address & Room Code with friends.",
+		"HOST GAME",
 		true,
 		func() -> void:
 			AudioEngine.play_sfx("ui_click", -5.0)
 			_open_lobby_modal(true)
 	))
 
-	_mp_sub_box.add_child(_make_mode_card(
+	mp_cards.add_child(_make_poster_card(
+		"res://assets/intro/shot_05_the_double.jpg",
 		"CONNECT TO HOST",
 		"JOIN LOCAL WI-FI GAME",
-		"Enter your friend's local IP address and port on the same Wi-Fi",
+		"Enter your friend's local Wi-Fi IP address and port to join their room and receive your secret role.",
+		"JOIN GAME",
 		false,
 		func() -> void:
 			AudioEngine.play_sfx("ui_click", -5.0)
@@ -286,7 +304,8 @@ func _build_ui() -> void:
 	))
 
 	var back_btn := Button.new()
-	back_btn.text = "← Back to Main Menu"
+	back_btn.text = "← Back to Game Modes"
+	back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	UITheme.style_button(back_btn, false, 40.0)
 	back_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
@@ -294,12 +313,9 @@ func _build_ui() -> void:
 	)
 	_mp_sub_box.add_child(back_btn)
 
-	var spacer_bot := Control.new()
-	spacer_bot.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(spacer_bot)
-
 	var footer_lbl := Label.new()
-	footer_lbl.text = "NO GORE   •   NO JUMP-SCARES   •   PURE LOGIC & DEDUCTION   •   OFFLINE & LOCAL WI-FI"
+	footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer_lbl.text = "THINKING-FIRST DETECTIVE THRILLER   •   OFFLINE SOLO & LOCAL WI-FI   •   NO ACCOUNT REQUIRED"
 	footer_lbl.add_theme_font_size_override("font_size", 11)
 	footer_lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64, 0.78))
 	page.add_child(footer_lbl)
@@ -557,67 +573,109 @@ func _open_how_to_play() -> void:
 	if is_instance_valid(_menu_card):
 		_menu_card.visible = false
 
-func _make_mode_card(badge_txt: String, title_txt: String, sub_txt: String, is_primary: bool, cb: Callable) -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(540, 84)
-	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.18, 0.04, 0.05, 0.84) if is_primary else Color(0.06, 0.065, 0.08, 0.80)
-	normal.border_color = Color(0.92, 0.22, 0.24, 0.92) if is_primary else Color(0.32, 0.35, 0.42, 0.65)
-	normal.border_width_left = 4 if is_primary else 2
-	normal.border_width_top = 1
-	normal.border_width_right = 1
-	normal.border_width_bottom = 1
-	normal.corner_radius_top_left = 8
-	normal.corner_radius_top_right = 8
-	normal.corner_radius_bottom_left = 8
-	normal.corner_radius_bottom_right = 8
-	var hover := normal.duplicate()
-	hover.bg_color = Color(0.28, 0.06, 0.075, 0.94) if is_primary else Color(0.11, 0.12, 0.15, 0.92)
-	hover.border_color = Color(1.0, 0.34, 0.36, 1.0) if is_primary else Color(0.75, 0.78, 0.86, 0.9)
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	btn.add_theme_stylebox_override("focus", hover)
+func _make_poster_card(img_path: String, badge_txt: String, title_txt: String, desc_txt: String, cta_txt: String, is_featured: bool, cb: Callable) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(300, 390)
 
-	var pad := MarginContainer.new()
-	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_theme_constant_override("margin_left", 18)
-	pad.add_theme_constant_override("margin_right", 16)
-	pad.add_theme_constant_override("margin_top", 10)
-	pad.add_theme_constant_override("margin_bottom", 10)
-	btn.add_child(pad)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.055, 0.07, 0.92)
+	st.border_color = Color(0.92, 0.22, 0.24, 0.95) if is_featured else Color(0.30, 0.33, 0.40, 0.72)
+	st.set_border_width_all(2 if is_featured else 1)
+	st.set_corner_radius_all(12)
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	st.shadow_size = 14
+	st.content_margin_left = 0
+	st.content_margin_right = 0
+	st.content_margin_top = 0
+	st.content_margin_bottom = 0
+	card.add_theme_stylebox_override("panel", st)
 
 	var vb := VBoxContainer.new()
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 3)
-	pad.add_child(vb)
+	vb.add_theme_constant_override("separation", 0)
+	card.add_child(vb)
+
+	# Top Illustrated Artwork Banner
+	var art_wrap := Control.new()
+	art_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art_wrap.custom_minimum_size = Vector2(0, 190)
+	art_wrap.clip_contents = true
+	vb.add_child(art_wrap)
+
+	var tex := load(img_path)
+	if tex is Texture2D:
+		var tr := TextureRect.new()
+		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art_wrap.add_child(tr)
+
+	# Subtle dark bottom fade into card body
+	var grad_rect := ColorRect.new()
+	grad_rect.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	grad_rect.offset_top = -48.0
+	grad_rect.color = Color(0.05, 0.055, 0.07, 0.72)
+	grad_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art_wrap.add_child(grad_rect)
+
+	# Top-left Badge Pill floating on artwork
+	var badge_panel := PanelContainer.new()
+	badge_panel.position = Vector2(14, 14)
+	badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bst := StyleBoxFlat.new()
+	bst.bg_color = Color(0.75, 0.12, 0.14, 0.92) if is_featured else Color(0.07, 0.08, 0.11, 0.88)
+	bst.border_color = Color(1.0, 0.42, 0.44, 0.65) if is_featured else Color(0.55, 0.60, 0.68, 0.5)
+	bst.set_border_width_all(1)
+	bst.set_corner_radius_all(5)
+	bst.content_margin_left = 10
+	bst.content_margin_right = 10
+	bst.content_margin_top = 4
+	bst.content_margin_bottom = 4
+	badge_panel.add_theme_stylebox_override("panel", bst)
+	art_wrap.add_child(badge_panel)
 
 	var b_lbl := Label.new()
 	b_lbl.text = badge_txt
-	b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b_lbl.add_theme_font_size_override("font_size", 10)
-	b_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI if is_primary else UITheme.COL_OK)
-	vb.add_child(b_lbl)
+	b_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	badge_panel.add_child(b_lbl)
+
+	# Bottom Info & CTA Section
+	var info_pad := MarginContainer.new()
+	info_pad.add_theme_constant_override("margin_left", 18)
+	info_pad.add_theme_constant_override("margin_right", 18)
+	info_pad.add_theme_constant_override("margin_top", 14)
+	info_pad.add_theme_constant_override("margin_bottom", 16)
+	vb.add_child(info_pad)
+
+	var info_vb := VBoxContainer.new()
+	info_vb.add_theme_constant_override("separation", 8)
+	info_pad.add_child(info_vb)
 
 	var t_lbl := Label.new()
 	t_lbl.text = title_txt
-	t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t_lbl.add_theme_font_size_override("font_size", 17)
+	t_lbl.add_theme_font_size_override("font_size", 19)
 	t_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
-	vb.add_child(t_lbl)
+	info_vb.add_child(t_lbl)
 
-	var s_lbl := Label.new()
-	s_lbl.text = sub_txt
-	s_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	s_lbl.add_theme_font_size_override("font_size", 12)
-	s_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
-	vb.add_child(s_lbl)
+	var d_lbl := Label.new()
+	d_lbl.text = desc_txt
+	d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d_lbl.custom_minimum_size = Vector2(0, 54)
+	d_lbl.add_theme_font_size_override("font_size", 12)
+	d_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	info_vb.add_child(d_lbl)
 
-	btn.pressed.connect(cb)
-	return btn
+	var cta_btn := Button.new()
+	cta_btn.text = cta_txt
+	UITheme.style_button(cta_btn, is_featured, 44.0)
+	cta_btn.pressed.connect(cb)
+	info_vb.add_child(cta_btn)
+
+	return card
 
 func _launch_first_time_intro() -> void:
 	GameManager.play_intro_cinematic(true)
