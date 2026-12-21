@@ -16,6 +16,7 @@ func _ready() -> void:
 	_test_campaign_save_roundtrip_and_isolation()
 	_test_trust_experiment_multiplayer_rules()
 	_test_voice_manager_offline_clips()
+	_test_music_director_soundtrack()
 	await _test_intro_cinematic_scene()
 	await _test_live_lap01_to_lap02_session()
 
@@ -243,3 +244,22 @@ func _test_intro_cinematic_scene() -> void:
 		"Intro cinematic loads uploaded facility entry, impossible corridor, and official logo textures")
 	remove_child(intro)
 	intro.free()
+
+func _test_music_director_soundtrack() -> void:
+	_assert(AudioServer.get_bus_index("Music") != -1,
+		"MusicDirector creates dedicated Music audio bus separate from Ambience, SFX, and Voice")
+	_assert(MusicDirector.has_all_tracks(),
+		"All 6 adaptive arrangements of THE FORGOTTEN ECHO exist in assets/audio/music/")
+	MusicDirector.set_chapter_mood(1)
+	_assert(MusicDirector.current_mood == MusicDirector.Mood.CALM,
+		"MusicDirector maps Lap 01 to CALM motif arrangement")
+	MusicDirector.set_chapter_mood(8)
+	_assert(MusicDirector.current_mood == MusicDirector.Mood.BETRAYAL,
+		"MusicDirector maps Lap 08 (The Betrayal) to BETRAYAL arrangement")
+	MusicDirector.set_multiplayer_stage_mood(TrustExperiment.Stage.ACCUSATION)
+	_assert(MusicDirector.current_mood == MusicDirector.Mood.TENSION,
+		"MusicDirector maps Multiplayer Stage 6 (Accusation) to TENSION arrangement")
+	MusicDirector.set_voice_ducking(true)
+	_assert(MusicDirector.is_ducked, "MusicDirector activates smooth voice ducking during spoken dialogue")
+	MusicDirector.set_voice_ducking(false)
+	MusicDirector.set_mood(MusicDirector.Mood.SILENT, 0.4)

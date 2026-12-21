@@ -77,6 +77,8 @@ func _on_interaction_requested(interaction_id: String) -> void:
 func _on_director_state_changed(loop_idx: int, susp: int, _clar: int) -> void:
 	var anchors := director.get_anchor_count() if is_instance_valid(director) else 0
 	hud.set_status("LOOP %d  |  ANCHORS %d/3  |  TENSION %d" % [loop_idx, anchors, susp])
+	if is_instance_valid(MusicDirector):
+		MusicDirector.set_room404_mood(loop_idx, susp)
 
 # --- Director presentation callbacks ---
 func show_dialogue(speaker: String, line: String) -> void:

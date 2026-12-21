@@ -61,6 +61,12 @@ func _ready() -> void:
 
 	AudioEngine.start_ambience()
 	AudioEngine.set_tension_level(0.32)
+	if is_instance_valid(MusicDirector):
+		MusicDirector.set_mood(MusicDirector.Mood.MYSTERY, 1.5)
+	_voice_player.finished.connect(func() -> void:
+		if is_instance_valid(MusicDirector):
+			MusicDirector.set_voice_ducking(false)
+	)
 
 func _setup_audio() -> void:
 	_voice_player = AudioStreamPlayer.new()
@@ -334,6 +340,17 @@ func _trigger_cue(cue: Dictionary) -> void:
 		if stream is AudioStream and is_instance_valid(_voice_player):
 			_voice_player.stream = stream
 			_voice_player.play()
+			if is_instance_valid(MusicDirector):
+				MusicDirector.set_voice_ducking(true)
+
+	if is_instance_valid(MusicDirector):
+		match _current_act:
+			0: MusicDirector.set_mood(MusicDirector.Mood.MYSTERY, 2.0)
+			1: MusicDirector.set_mood(MusicDirector.Mood.TENSION, 1.5)
+			2, 3: MusicDirector.set_mood(MusicDirector.Mood.SUSPICION, 2.0)
+			4: MusicDirector.set_mood(MusicDirector.Mood.BETRAYAL, 1.8)
+			5: MusicDirector.set_mood(MusicDirector.Mood.TENSION, 1.8)
+			6: MusicDirector.set_mood(MusicDirector.Mood.REVELATION, 2.0)
 
 func _update_visual_act(delta: float) -> void:
 	var flash_safe := bool(SettingsManager.get_setting("flash_safe_mode", false))

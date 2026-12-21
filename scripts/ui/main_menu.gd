@@ -30,6 +30,8 @@ func _ready() -> void:
 
 	AudioEngine.start_ambience()
 	AudioEngine.set_tension_level(0.18)
+	if is_instance_valid(MusicDirector):
+		MusicDirector.set_mood(MusicDirector.Mood.CALM, 2.2)
 	_build_ui()
 
 	if is_instance_valid(GameManager) and not GameManager.last_abort_reason.is_empty():

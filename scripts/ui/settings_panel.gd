@@ -121,6 +121,10 @@ func _build_audio_tab() -> void:
 		float(SettingsManager.get_setting("master_volume", 0.85)),
 		func(val: float) -> void: SettingsManager.set_setting("master_volume", val, "audio")
 	)
+	_add_slider_row(vb, "Music Soundtrack Volume (The Forgotten Echo)", 0.0, 1.0, 0.05,
+		float(SettingsManager.get_setting("music_volume", 0.72)),
+		func(val: float) -> void: SettingsManager.set_setting("music_volume", val, "audio")
+	)
 	_add_slider_row(vb, "Room Ambience & Tension Volume", 0.0, 1.0, 0.05,
 		float(SettingsManager.get_setting("ambience_volume", 0.80)),
 		func(val: float) -> void: SettingsManager.set_setting("ambience_volume", val, "audio")

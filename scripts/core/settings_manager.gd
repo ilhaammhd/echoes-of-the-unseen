@@ -22,6 +22,7 @@ enum TouchMode {
 const DEFAULTS: Dictionary = {
 	# Audio
 	"master_volume": 0.85,
+	"music_volume": 0.72,
 	"ambience_volume": 0.80,
 	"sfx_volume": 0.90,
 	"voice_volume": 0.95,
@@ -55,6 +56,7 @@ const DEFAULTS: Dictionary = {
 
 const RANGES: Dictionary = {
 	"master_volume": Vector2(0.0, 1.0),
+	"music_volume": Vector2(0.0, 1.0),
 	"ambience_volume": Vector2(0.0, 1.0),
 	"sfx_volume": Vector2(0.0, 1.0),
 	"voice_volume": Vector2(0.0, 1.0),

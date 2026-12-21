@@ -111,6 +111,8 @@ func _load_current_chapter(with_fade: bool) -> void:
 		player.reset_view(Vector3(float(sp[0]), 0.1, float(sp[1])), deg_to_rad(float(_chapter_def.get("spawn_yaw", 0.0))))
 		if state.has_flag("phone_answered"):
 			world.set_phone_ringing(false)
+		if is_instance_valid(MusicDirector):
+			MusicDirector.set_chapter_mood(state.chapter)
 		_refresh_hud()
 		_queue_lines(_chapter_def.get("intro", []))
 		_transition_busy = false
@@ -136,6 +138,8 @@ func _tick_director() -> void:
 	if ev.is_empty():
 		return
 	var fx := str(ev.get("effect_type", ""))
+	if is_instance_valid(MusicDirector) and fx in ["cosmetic_prop_change", "npc_replay"]:
+		MusicDirector.on_psychological_event(fx == "npc_replay")
 	match fx:
 		"journal_message":
 			var line := str(ev.get("line", ev.get("description", ""))).format(_context)
@@ -367,6 +371,8 @@ func _resolve_ending() -> void:
 	var full_summary := "%s\n\n%s" % [str(edef.get("summary", "")), EndingResolver.recap(state, ending_id)]
 	set_controls_locked(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if is_instance_valid(MusicDirector):
+		MusicDirector.on_ending_reached()
 	hud.show_campaign_ending(ending_id, str(edef.get("title", "ENDING")), full_summary)
 
 # ------------------------------------------------------------------ journal & modals

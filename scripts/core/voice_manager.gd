@@ -43,6 +43,8 @@ func _setup_player() -> void:
 	add_child(_player)
 
 func _on_player_finished() -> void:
+	if is_instance_valid(MusicDirector):
+		MusicDirector.set_voice_ducking(false)
 	if not _manual_stop:
 		voice_finished.emit()
 
@@ -114,6 +116,8 @@ func speak(speaker: String, text: String) -> String:
 			_manual_stop = false
 			_player.stream = stream
 			_player.play()
+			if is_instance_valid(MusicDirector):
+				MusicDirector.set_voice_ducking(true)
 			return "clip"
 
 	# Fallback: free built-in OS TTS on Android / Windows / macOS for dynamic seeded lines
@@ -123,6 +127,8 @@ func speak(speaker: String, text: String) -> String:
 
 func stop() -> void:
 	_manual_stop = true
+	if is_instance_valid(MusicDirector):
+		MusicDirector.set_voice_ducking(false)
 	if is_instance_valid(_player) and _player.playing:
 		_player.stop()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):

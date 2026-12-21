@@ -40,6 +40,9 @@ func setup(p_world: RoomController, p_hud: GameHud) -> void:
 	VotingManager.discussion_message_added.connect(_on_discussion_message)
 	VotingManager.outcome_revealed.connect(_on_outcome_revealed)
 	VotingManager.round_restarted.connect(_on_round_restarted)
+	VotingManager.trust_stage_changed.connect(_on_trust_stage_changed)
+	if is_instance_valid(MusicDirector):
+		MusicDirector.set_multiplayer_stage_mood(VotingManager.trust_stage)
 
 	_update_top_banner(VotingManager.phase_time_left)
 	if not RoleManager.my_role_title.is_empty():
@@ -67,6 +70,8 @@ func _exit_tree() -> void:
 		VotingManager.outcome_revealed.disconnect(_on_outcome_revealed)
 	if VotingManager.round_restarted.is_connected(_on_round_restarted):
 		VotingManager.round_restarted.disconnect(_on_round_restarted)
+	if VotingManager.trust_stage_changed.is_connected(_on_trust_stage_changed):
+		VotingManager.trust_stage_changed.disconnect(_on_trust_stage_changed)
 
 func set_controls_locked(locked: bool) -> void:
 	if is_instance_valid(local_mp_player):
@@ -182,6 +187,10 @@ func _on_phase_changed(new_phase: int, sec_left: int, headline: String) -> void:
 
 func _on_timer_ticked(sec: int) -> void:
 	_update_top_banner(sec)
+
+func _on_trust_stage_changed(stage: int, _sname: String, _headline: String) -> void:
+	if is_instance_valid(MusicDirector):
+		MusicDirector.set_multiplayer_stage_mood(stage)
 
 func _on_discussion_message(sender: String, msg: String, is_acc: bool) -> void:
 	if is_acc:
