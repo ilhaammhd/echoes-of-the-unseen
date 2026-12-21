@@ -16,6 +16,7 @@ func _ready() -> void:
 	_test_campaign_save_roundtrip_and_isolation()
 	_test_trust_experiment_multiplayer_rules()
 	_test_voice_manager_offline_clips()
+	await _test_intro_cinematic_scene()
 	await _test_live_lap01_to_lap02_session()
 
 	print("-----------------------------------------------------------------------")
@@ -226,3 +227,19 @@ func _test_voice_manager_offline_clips() -> void:
 	_assert(VoiceManager.speak("THOUGHT", "Silent internal thought.") == "",
 		"VoiceManager does not speak internal THOUGHT subtitles")
 	VoiceManager.stop()
+
+func _test_intro_cinematic_scene() -> void:
+	var packed: PackedScene = load("res://scenes/intro_cinematic.tscn")
+	_assert(packed != null, "Intro cinematic scene (EXPERIMENT 017 — THE INVITATION) loads cleanly")
+	var intro := packed.instantiate()
+	add_child(intro)
+	await get_tree().process_frame
+	var all_clips := true
+	for cue in intro.CUES:
+		if not ResourceLoader.exists(str(cue["clip"])):
+			all_clips = false
+	_assert(all_clips and intro.CUES.size() == 7, "All 7 neural cinematic intro voice clips exist and are importable")
+	_assert(intro._tex_entry != null and intro._tex_corridor != null and intro._tex_logo != null,
+		"Intro cinematic loads uploaded facility entry, impossible corridor, and official logo textures")
+	remove_child(intro)
+	intro.free()

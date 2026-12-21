@@ -13,13 +13,22 @@ signal mode_changed(new_mode: int)
 
 const MAIN_MENU_SCENE := "res://scenes/main_menu.tscn"
 const GAME_SCENE := "res://scenes/main.tscn"
+const INTRO_SCENE := "res://scenes/intro_cinematic.tscn"
 
 var current_mode: int = Mode.NONE
 var sp_start_fresh: bool = true
 var campaign_start_fresh: bool = true
 var campaign_replay_chapter: int = 0
+var intro_launches_gameplay: bool = false
 ## Message shown once on the main menu (e.g. why a session ended).
 var last_abort_reason: String = ""
+
+func play_intro_cinematic(launch_gameplay_after: bool = false) -> void:
+	_ensure_disconnected_from_multiplayer()
+	current_mode = Mode.NONE
+	intro_launches_gameplay = launch_gameplay_after
+	last_abort_reason = ""
+	_change_scene(INTRO_SCENE)
 
 func start_campaign_new() -> void:
 	_ensure_disconnected_from_multiplayer()

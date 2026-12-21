@@ -49,7 +49,8 @@ const DEFAULTS: Dictionary = {
 	"interact_highlight": true,
 	# Identity & debugging
 	"player_alias": "Sleeper",
-	"custom_seed": 0
+	"custom_seed": 0,
+	"intro_watched": false
 }
 
 const RANGES: Dictionary = {

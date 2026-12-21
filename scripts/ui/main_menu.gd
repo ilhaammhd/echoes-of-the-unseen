@@ -16,6 +16,10 @@ var _fade_rect: ColorRect
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	# Auto-play the 60-second cinematic intro once on first launch (skipped in headless automated tests)
+	if DisplayServer.get_name() != "headless" and is_instance_valid(SettingsManager) and not bool(SettingsManager.get_setting("intro_watched", false)):
+		call_deferred("_launch_first_time_intro")
+		return
 	RoomBuilder.build_room(self)
 	_bg_camera = Camera3D.new()
 	_bg_camera.position = Vector3(1.75, 1.62, 3.15)
@@ -189,6 +193,15 @@ func _build_ui() -> void:
 		_open_how_to_play()
 	)
 	_primary_box.add_child(howto_btn)
+
+	var intro_btn := Button.new()
+	intro_btn.text = "Watch Intro Film  (Experiment 017)"
+	UITheme.style_frameless_menu_button(intro_btn, false, 42.0)
+	intro_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_transition_and_call(func() -> void: GameManager.play_intro_cinematic(false))
+	)
+	_primary_box.add_child(intro_btn)
 
 	var settings_btn := Button.new()
 	settings_btn.text = "Settings & Accessibility"
@@ -509,3 +522,6 @@ func _open_how_to_play() -> void:
 	_modal_layer.visible = true
 	if is_instance_valid(_menu_card):
 		_menu_card.visible = false
+
+func _launch_first_time_intro() -> void:
+	GameManager.play_intro_cinematic(true)
