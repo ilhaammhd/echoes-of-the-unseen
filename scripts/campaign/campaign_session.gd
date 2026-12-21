@@ -93,7 +93,8 @@ func _build_chapter_context(ch: Dictionary, variant: Dictionary) -> Dictionary:
 			var iid := str(item["id"])
 			var lbl := str(item["label"])
 			var parts := lbl.split("|")
-			ctx["plate_" + iid] = parts[1].strip_edges() if parts.size() > 1 else ""
+			var notch_txt := parts[1].strip_edges().split(" ")[0] if parts.size() > 1 else ""
+			ctx["plate_" + iid] = "[%s]" % notch_txt
 	return ctx
 
 func _load_current_chapter(with_fade: bool) -> void:

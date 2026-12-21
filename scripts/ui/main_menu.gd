@@ -1,8 +1,8 @@
 extends Node3D
 
-# Cinematic Main Menu for ECHOES OF THE UNSEEN
-# Primary Menu: New Game, Continue (conditional), Multiplayer, Settings, Exit
-# Multiplayer Submenu: Host Game, Join Game, Back
+# Cinematic Noir Main Menu for ECHOES OF THE UNSEEN
+# Frameless left-aligned navigation over a smooth left-to-right obsidian gradient scrim,
+# letting the live 3D Room 404 breathe behind the typography.
 
 var _bg_camera: Camera3D
 var _time: float = 0.0
@@ -10,7 +10,7 @@ var _primary_box: VBoxContainer
 var _mp_sub_box: VBoxContainer
 var _continue_btn: Button
 var _notice_lbl: Label
-var _menu_card: PanelContainer
+var _menu_card: Control
 var _modal_layer: CenterContainer
 var _fade_rect: ColorRect
 
@@ -56,49 +56,64 @@ func _build_ui() -> void:
 	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(vignette)
 
-	var shade := ColorRect.new()
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.008, 0.010, 0.015, 0.36)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas.add_child(shade)
+	# Smooth left-to-right obsidian gradient scrim (no hard box around the menu)
+	var scrim := TextureRect.new()
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.texture = UITheme.get_left_scrim_texture()
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(scrim)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 64)
+	margin.add_theme_constant_override("margin_left", 72)
 	margin.add_theme_constant_override("margin_right", 64)
-	margin.add_theme_constant_override("margin_top", 56)
-	margin.add_theme_constant_override("margin_bottom", 48)
+	margin.add_theme_constant_override("margin_top", 54)
+	margin.add_theme_constant_override("margin_bottom", 40)
 	canvas.add_child(margin)
 
-	var hbox := HBoxContainer.new()
-	margin.add_child(hbox)
+	var page := VBoxContainer.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(page)
 
-	var card := PanelContainer.new()
-	_menu_card = card
-	card.custom_minimum_size = Vector2(430, 0)
-	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
-	hbox.add_child(card)
+	# Top atmospheric status micro-line
+	var top_bar := HBoxContainer.new()
+	page.add_child(top_bar)
+	var rec_lbl := Label.new()
+	rec_lbl.text = "● REC  04:04   //   EXPERIMENT 017"
+	rec_lbl.add_theme_font_size_override("font_size", 11)
+	rec_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	top_bar.add_child(rec_lbl)
 
+	var spacer_top := Control.new()
+	spacer_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(spacer_top)
+
+	# Frameless left-aligned title & navigation column
 	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 14)
-	card.add_child(outer)
+	_menu_card = outer
+	outer.custom_minimum_size = Vector2(460, 0)
+	outer.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	outer.add_theme_constant_override("separation", 12)
+	page.add_child(outer)
 
 	var subtitle := Label.new()
-	subtitle.text = "PSYCHOLOGICAL HORROR"
+	subtitle.text = "PSYCHOLOGICAL THRILLER  •  ARCHIVE EDITION"
 	subtitle.add_theme_font_size_override("font_size", 11)
 	subtitle.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	outer.add_child(subtitle)
 
 	var title := Label.new()
-	title.text = "ECHOES OF THE UNSEEN"
-	title.add_theme_font_size_override("font_size", 28)
+	title.text = "E C H O E S\nO F   T H E   U N S E E N"
+	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	outer.add_child(title)
 
 	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 1)
-	sep.color = Color(0.76, 0.15, 0.17, 0.55)
+	sep.custom_minimum_size = Vector2(220, 2)
+	sep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	sep.color = Color(0.88, 0.20, 0.22, 0.85)
 	outer.add_child(sep)
 
 	_notice_lbl = Label.new()
@@ -108,14 +123,14 @@ func _build_ui() -> void:
 	_notice_lbl.visible = false
 	outer.add_child(_notice_lbl)
 
-	# --- Primary Menu ---
+	# --- Primary Menu (Frameless Cinematic Noir) ---
 	_primary_box = VBoxContainer.new()
-	_primary_box.add_theme_constant_override("separation", 10)
+	_primary_box.add_theme_constant_override("separation", 6)
 	outer.add_child(_primary_box)
 
 	var campaign_btn := Button.new()
-	campaign_btn.text = "Experiment 017 (12-Lap Story)"
-	UITheme.style_button(campaign_btn, true, 46.0)
+	campaign_btn.text = "Experiment 017  —  12-Lap Story Campaign"
+	UITheme.style_frameless_menu_button(campaign_btn, true, 48.0)
 	campaign_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_open_campaign_menu()
@@ -123,8 +138,8 @@ func _build_ui() -> void:
 	_primary_box.add_child(campaign_btn)
 
 	var new_game_btn := Button.new()
-	new_game_btn.text = "New Game"
-	UITheme.style_button(new_game_btn, false, 44.0)
+	new_game_btn.text = "New Game  (Room 404 Prologue)"
+	UITheme.style_frameless_menu_button(new_game_btn, false, 44.0)
 	new_game_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		if SaveManager.has_active_run():
@@ -135,8 +150,8 @@ func _build_ui() -> void:
 	_primary_box.add_child(new_game_btn)
 
 	_continue_btn = Button.new()
-	_continue_btn.text = "Continue"
-	UITheme.style_button(_continue_btn, true, 46.0)
+	_continue_btn.text = "Continue Room 404"
+	UITheme.style_frameless_menu_button(_continue_btn, true, 44.0)
 	_continue_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_transition_and_call(func() -> void: GameManager.start_single_player_continue())
@@ -145,8 +160,8 @@ func _build_ui() -> void:
 	_refresh_continue_visibility()
 
 	var mp_btn := Button.new()
-	mp_btn.text = "Multiplayer"
-	UITheme.style_button(mp_btn, false, 46.0)
+	mp_btn.text = "Multiplayer  (Local Wi-Fi)"
+	UITheme.style_frameless_menu_button(mp_btn, false, 44.0)
 	mp_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_show_multiplayer_submenu(true)
@@ -154,8 +169,8 @@ func _build_ui() -> void:
 	_primary_box.add_child(mp_btn)
 
 	var settings_btn := Button.new()
-	settings_btn.text = "Settings"
-	UITheme.style_button(settings_btn, false, 44.0)
+	settings_btn.text = "Settings & Accessibility"
+	UITheme.style_frameless_menu_button(settings_btn, false, 42.0)
 	settings_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_open_settings()
@@ -164,7 +179,7 @@ func _build_ui() -> void:
 
 	var exit_btn := Button.new()
 	exit_btn.text = "Exit"
-	UITheme.style_button(exit_btn, false, 44.0)
+	UITheme.style_frameless_menu_button(exit_btn, false, 42.0)
 	exit_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		get_tree().quit()
@@ -173,19 +188,19 @@ func _build_ui() -> void:
 
 	# --- Multiplayer Submenu (Host Game / Join Game / Back) ---
 	_mp_sub_box = VBoxContainer.new()
-	_mp_sub_box.add_theme_constant_override("separation", 10)
+	_mp_sub_box.add_theme_constant_override("separation", 8)
 	_mp_sub_box.visible = false
 	outer.add_child(_mp_sub_box)
 
 	var mp_header := Label.new()
-	mp_header.text = "LOCAL WI-FI SESSION"
-	mp_header.add_theme_font_size_override("font_size", 12)
+	mp_header.text = "LOCAL WI-FI  //  THE TRUST EXPERIMENT (2–5 PLAYERS)"
+	mp_header.add_theme_font_size_override("font_size", 11)
 	mp_header.add_theme_color_override("font_color", UITheme.COL_MUTED)
 	_mp_sub_box.add_child(mp_header)
 
 	var host_btn := Button.new()
-	host_btn.text = "Host Game"
-	UITheme.style_button(host_btn, true, 46.0)
+	host_btn.text = "Host Local Wi-Fi Game"
+	UITheme.style_frameless_menu_button(host_btn, true, 46.0)
 	host_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_open_lobby_modal(true)
@@ -193,8 +208,8 @@ func _build_ui() -> void:
 	_mp_sub_box.add_child(host_btn)
 
 	var join_btn := Button.new()
-	join_btn.text = "Join Game"
-	UITheme.style_button(join_btn, false, 46.0)
+	join_btn.text = "Join Local Wi-Fi Game"
+	UITheme.style_frameless_menu_button(join_btn, false, 46.0)
 	join_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_open_lobby_modal(false)
@@ -203,12 +218,22 @@ func _build_ui() -> void:
 
 	var back_btn := Button.new()
 	back_btn.text = "Back"
-	UITheme.style_button(back_btn, false, 44.0)
+	UITheme.style_frameless_menu_button(back_btn, false, 42.0)
 	back_btn.pressed.connect(func() -> void:
 		AudioEngine.play_sfx("ui_click", -5.0)
 		_show_multiplayer_submenu(false)
 	)
 	_mp_sub_box.add_child(back_btn)
+
+	var spacer_bot := Control.new()
+	spacer_bot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(spacer_bot)
+
+	var footer_lbl := Label.new()
+	footer_lbl.text = "OFFLINE SINGLE-PLAYER   •   LOCAL WI-FI MULTIPLAYER   •   HEADPHONES RECOMMENDED"
+	footer_lbl.add_theme_font_size_override("font_size", 11)
+	footer_lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64, 0.72))
+	page.add_child(footer_lbl)
 
 	_modal_layer = CenterContainer.new()
 	_modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -223,8 +248,7 @@ func _build_ui() -> void:
 	create_tween().tween_property(_fade_rect, "color:a", 0.0, 0.45)
 
 func _refresh_continue_visibility() -> void:
-	var has_save := SaveManager.has_active_run()
-	_continue_btn.visible = has_save
+	_continue_btn.visible = SaveManager.has_active_run()
 
 func _show_multiplayer_submenu(show_mp: bool) -> void:
 	_primary_box.visible = not show_mp
@@ -258,7 +282,7 @@ func _open_confirm_new_game() -> void:
 	_clear_modal()
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(460, 200)
-	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT))
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT, true))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	card.add_child(vb)
@@ -270,7 +294,7 @@ func _open_confirm_new_game() -> void:
 	vb.add_child(hdr)
 
 	var body := Label.new()
-	body.text = "Starting a New Game will erase your current single-player progress. Unlocked endings remain recorded."
+	body.text = "Starting a New Game will erase your current Room 404 progress. Unlocked endings remain recorded."
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_color_override("font_color", UITheme.COL_TEXT)
@@ -318,7 +342,7 @@ func _open_lobby_modal(is_host_mode: bool) -> void:
 func _open_campaign_menu() -> void:
 	_clear_modal()
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(560, 360)
+	card.custom_minimum_size = Vector2(580, 360)
 	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)

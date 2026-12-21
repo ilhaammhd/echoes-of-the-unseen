@@ -14,6 +14,7 @@ func _ready() -> void:
 	_test_director_determinism_and_budgets()
 	_test_all_seven_endings_and_recap()
 	_test_campaign_save_roundtrip_and_isolation()
+	_test_trust_experiment_multiplayer_rules()
 	await _test_live_lap01_to_lap02_session()
 
 	print("-----------------------------------------------------------------------")
@@ -162,3 +163,32 @@ func _test_live_lap01_to_lap02_session() -> void:
 	remove_child(inst)
 	inst.free()
 	CampaignSave.reset_all()
+
+func _test_trust_experiment_multiplayer_rules() -> void:
+	# Role scaling matrix for 2, 3, 4, 5 players
+	var r2 := TrustExperiment.role_pool_for_count(2)
+	var r3 := TrustExperiment.role_pool_for_count(3)
+	var r4 := TrustExperiment.role_pool_for_count(4)
+	var r5 := TrustExperiment.role_pool_for_count(5)
+	_assert(r2.size() == 2 and not r2.has(RoleManager.ROLE_MANIPULATOR),
+		"TrustExperiment 2-player mode has Witness + Observer with no mandatory traitor")
+	_assert(r3.has(RoleManager.ROLE_MANIPULATOR) and r4.has(RoleManager.ROLE_PROTECTOR) and r5.has(RoleManager.ROLE_UNKNOWN),
+		"TrustExperiment scales roles cleanly across 3, 4, and 5 players")
+
+	var match_data := TrustExperiment.generate_match([1, 2, 3, 4, 5], 2026)
+	var pkt1 := TrustExperiment.private_packet_for(match_data, 1)
+	var pkt2 := TrustExperiment.private_packet_for(match_data, 2)
+	_assert(not pkt1.has("roles") and not pkt1.has("canonical_order") and pkt1["local_clock"] != pkt2["local_clock"],
+		"TrustExperiment private_packet_for() hides global roles/truth and gives distinct local clocks")
+
+	var tie_acc := TrustExperiment.evaluate_accusation({1: "authorized", 2: "unauthorized"})
+	_assert(bool(tie_acc["tie"]) and str(tie_acc["winner"]).is_empty(),
+		"Stage 6 Accusation tie returns inconclusive tie=true (never random)")
+
+	var tie_fin := TrustExperiment.evaluate_final_decision({1: "preserve", 2: "trial"})
+	_assert(bool(tie_fin["tie"]) and str(tie_fin["action"]) == "preserve",
+		"Stage 7 Final Decision tie defaults to preserve independent archive")
+
+	var debrief := TrustExperiment.build_debrief(match_data, {1: "A", 2: "B", 3: "C", 4: "D", 5: "E"}, "unauthorized", "preserve", [1, 2, 3, 4, 5])
+	_assert(bool(debrief["group_success"]) and (debrief["role_results"] as Array).size() == 5,
+		"Stage 8 Debrief computes Group Outcome and separate Individual Outcomes for all 5 roles")
