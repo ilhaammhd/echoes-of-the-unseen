@@ -23,6 +23,9 @@ var _skip_vote_btn: Button
 var _host_advance_btn: Button
 var _outcome_box: RichTextLabel
 var _rematch_btn: Button
+var _trust_stage_lbl: Label
+var _trust_actions_row: HBoxContainer
+var _trust_board_lbl: RichTextLabel
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(820, 530)
@@ -75,6 +78,26 @@ func _ready() -> void:
 	_role_instr_lbl.add_theme_font_size_override("font_size", 13)
 	_role_instr_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
 	role_vb.add_child(_role_instr_lbl)
+
+	# 7-Stage Trust Experiment Bar & Shared Evidence Board Summary
+	var trust_card := PanelContainer.new()
+	trust_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	outer.add_child(trust_card)
+	var tvb := VBoxContainer.new()
+	tvb.add_theme_constant_override("separation", 5)
+	trust_card.add_child(tvb)
+	_trust_stage_lbl = Label.new()
+	_trust_stage_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_trust_stage_lbl.add_theme_font_size_override("font_size", 12)
+	_trust_stage_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+	tvb.add_child(_trust_stage_lbl)
+	_trust_board_lbl = RichTextLabel.new()
+	_trust_board_lbl.custom_minimum_size.y = 48
+	_trust_board_lbl.scroll_following = true
+	tvb.add_child(_trust_board_lbl)
+	_trust_actions_row = HBoxContainer.new()
+	_trust_actions_row.add_theme_constant_override("separation", 6)
+	tvb.add_child(_trust_actions_row)
 
 	# Main Split: Left = Players (Accuse / Shield / Vote) & Personal Clues; Right = Discussion & Outcome
 	var split := HBoxContainer.new()
@@ -209,10 +232,14 @@ func _ready() -> void:
 	VotingManager.vote_rejected.connect(_on_system_warning)
 	VotingManager.outcome_revealed.connect(_on_outcome_revealed)
 	VotingManager.round_restarted.connect(_on_round_restarted)
+	VotingManager.trust_stage_changed.connect(_on_trust_changed)
+	VotingManager.trust_board_updated.connect(_on_trust_board_changed)
+	VotingManager.trust_debrief_ready.connect(_on_trust_debrief)
 	LobbyManager.lobby_updated.connect(_on_lobby_updated)
 
 	_rebuild_discussion_log()
 	refresh_all()
+	_refresh_trust_panel()
 
 func _exit_tree() -> void:
 	if RoleManager.private_role_assigned.is_connected(_on_role_or_state_changed):
@@ -239,6 +266,12 @@ func _exit_tree() -> void:
 		VotingManager.outcome_revealed.disconnect(_on_outcome_revealed)
 	if VotingManager.round_restarted.is_connected(_on_round_restarted):
 		VotingManager.round_restarted.disconnect(_on_round_restarted)
+	if VotingManager.trust_stage_changed.is_connected(_on_trust_changed):
+		VotingManager.trust_stage_changed.disconnect(_on_trust_changed)
+	if VotingManager.trust_board_updated.is_connected(_on_trust_board_changed):
+		VotingManager.trust_board_updated.disconnect(_on_trust_board_changed)
+	if VotingManager.trust_debrief_ready.is_connected(_on_trust_debrief):
+		VotingManager.trust_debrief_ready.disconnect(_on_trust_debrief)
 	if LobbyManager.lobby_updated.is_connected(_on_lobby_updated):
 		LobbyManager.lobby_updated.disconnect(_on_lobby_updated)
 
@@ -394,3 +427,75 @@ func refresh_all() -> void:
 	else:
 		_outcome_box.visible = false
 		_rematch_btn.visible = false
+
+func _on_trust_changed(_s: int, _n: String, _h: String) -> void:
+	_refresh_trust_panel()
+
+func _on_trust_board_changed(_b: Array) -> void:
+	_refresh_trust_panel()
+
+func _on_trust_debrief(_d: Dictionary) -> void:
+	_refresh_trust_panel()
+
+func _refresh_trust_panel() -> void:
+	if not is_instance_valid(_trust_stage_lbl):
+		return
+	var st := VotingManager.trust_stage
+	var sname := str(TrustExperiment.STAGE_NAMES.get(st, "THE TRUST EXPERIMENT"))
+	_trust_stage_lbl.text = "STAGE %s  —  %s" % [sname, VotingManager.trust_stage_headline]
+
+	_trust_board_lbl.clear()
+	if st == TrustExperiment.Stage.DEBRIEF and not VotingManager.trust_debrief.is_empty():
+		var d: Dictionary = VotingManager.trust_debrief
+		_trust_board_lbl.append_text("%s | True Chronology: %s | Stop Serial: %s\n" % [
+			str(d.get("group_summary", "")), " -> ".join(d.get("canonical_order", [])), str(d.get("stop_serial", ""))
+		])
+		for rr in d.get("role_results", []):
+			_trust_board_lbl.append_text("• %s (%s): %s — %s\n" % [
+				str(rr["name"]), str(rr["role"]), "SUCCESS" if bool(rr["success"]) else "FAILED", str(rr["note"])
+			])
+	else:
+		var pkt: Dictionary = VotingManager.trust_private
+		if not pkt.is_empty():
+			_trust_board_lbl.append_text("PRIVATE: Clock %s | %s (%s)\n" % [
+				str(pkt.get("local_clock", "")), str(pkt.get("separation_zone", "")), str(pkt.get("separation_clue", ""))
+			])
+		for card in VotingManager.trust_board:
+			_trust_board_lbl.append_text("[BOARD] %s: %s\n" % [str(card.get("title", "")), str(card.get("body", ""))])
+
+	for c in _trust_actions_row.get_children():
+		c.queue_free()
+
+	var pkt: Dictionary = VotingManager.trust_private
+	match st:
+		TrustExperiment.Stage.ISOLATION:
+			_add_trust_btn("Verify Symbol (%s)" % str(pkt.get("isolation_reference", "CHECK")), true, func() -> void: VotingManager.request_trust_stage_complete())
+		TrustExperiment.Stage.REUNION:
+			_add_trust_btn("Post Clock (%s) to Board" % str(pkt.get("local_clock", "")), true, func() -> void:
+				VotingManager.request_trust_stage_complete("Saw local clock %s." % str(pkt.get("local_clock", "")))
+			)
+		TrustExperiment.Stage.INVESTIGATION, TrustExperiment.Stage.MANIPULATION:
+			for card in pkt.get("private_cards", []):
+				var cid := str(card["id"])
+				_add_trust_btn("Share: " + str(card["title"]), false, func() -> void: VotingManager.request_share_evidence_card(cid))
+			_add_trust_btn("Ready for Next Stage", true, func() -> void: VotingManager.request_trust_stage_complete())
+		TrustExperiment.Stage.SEPARATION:
+			_add_trust_btn("Authenticate & Ready", true, func() -> void: VotingManager.request_trust_stage_complete())
+		TrustExperiment.Stage.ACCUSATION:
+			for th in TrustExperiment.THEORIES:
+				var tid := str(th["id"])
+				_add_trust_btn("Vote: " + tid.capitalize(), tid == "unauthorized", func() -> void: VotingManager.request_trust_theory_vote(tid))
+		TrustExperiment.Stage.FINAL_DECISION:
+			for act in TrustExperiment.FINAL_ACTIONS:
+				var aid := str(act["id"])
+				_add_trust_btn(aid.capitalize(), aid == "preserve", func() -> void: VotingManager.request_trust_final_vote(aid))
+
+	if NetworkManager.is_host() and st > TrustExperiment.Stage.INACTIVE and st < TrustExperiment.Stage.DEBRIEF:
+		_add_trust_btn("Host: Next Stage", false, func() -> void: VotingManager.host_advance_trust_stage())
+
+func _add_trust_btn(label: String, accent: bool, cb: Callable) -> void:
+	var b := Button.new()
+	b.text = label
+	UITheme.style_button(b, accent, 32.0)
+	b.pressed.connect(cb)
+	_trust_actions_row.add_child(b)

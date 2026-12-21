@@ -25,6 +25,7 @@ const DEFAULTS: Dictionary = {
 	"ambience_volume": 0.80,
 	"sfx_volume": 0.90,
 	"voice_volume": 0.95,
+	"spoken_voices_enabled": true,
 	"mute_all": false,
 	# Controls
 	"mouse_sensitivity": 0.0022,

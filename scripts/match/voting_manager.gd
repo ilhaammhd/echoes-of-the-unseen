@@ -24,6 +24,10 @@ signal local_vote_confirmed(suspect_peer_id: int)
 signal vote_rejected(reason: String)
 signal outcome_revealed(result_data: Dictionary)
 signal round_restarted
+signal trust_stage_changed(stage: int, stage_name: String, headline: String)
+signal trust_private_received(packet: Dictionary)
+signal trust_board_updated(board: Array)
+signal trust_debrief_ready(debrief: Dictionary)
 
 const INVESTIGATION_SECONDS: int = 75
 const DISCUSSION_SECONDS: int = 45
@@ -36,6 +40,21 @@ var phase_time_left: int = 0
 var local_has_voted: bool = false
 var last_outcome: Dictionary = {}
 var discussion_log: Array[Dictionary] = []
+
+# 7-Stage Trust Experiment client-visible state (private packet is per-peer ONLY)
+var trust_stage: int = TrustExperiment.Stage.INACTIVE
+var trust_stage_headline: String = ""
+var trust_private: Dictionary = {}
+var trust_board: Array = []
+var trust_debrief: Dictionary = {}
+
+# Host-only Trust Experiment authoritative state
+var _server_trust_match: Dictionary = {}
+var _server_trust_completed: Dictionary = {} # peer_id -> true for current stage
+var _server_trust_theory_votes: Dictionary = {} # peer_id -> theory_id
+var _server_trust_final_votes: Dictionary = {} # peer_id -> action_id
+var _server_trust_accusation_winner: String = ""
+var _server_trust_tie_round: bool = false
 
 # Host-only authoritative state
 var _server_timer_accum: float = 0.0
@@ -58,6 +77,17 @@ func clear_voting_state() -> void:
 	_server_distinct_actors.clear()
 	_chat_limiter.clear()
 	_accuse_limiter.clear()
+	trust_stage = TrustExperiment.Stage.INACTIVE
+	trust_stage_headline = ""
+	trust_private.clear()
+	trust_board.clear()
+	trust_debrief.clear()
+	_server_trust_match.clear()
+	_server_trust_completed.clear()
+	_server_trust_theory_votes.clear()
+	_server_trust_final_votes.clear()
+	_server_trust_accusation_winner = ""
+	_server_trust_tie_round = false
 
 func server_initialize_round(_peer_ids: Array[int]) -> void:
 	if not NetworkManager.is_host():
@@ -71,6 +101,7 @@ func server_initialize_round(_peer_ids: Array[int]) -> void:
 	_chat_limiter.clear()
 	_accuse_limiter.clear()
 	_server_set_phase(Phase.INVESTIGATION, INVESTIGATION_SECONDS, "Investigate Room 404 objects (E). Gather clues or approach the Door to convene Discussion.")
+	server_init_trust_experiment(_peer_ids, LobbyManager.match_seed)
 
 func server_record_prop_interaction(actor_peer_id: int) -> void:
 	if not NetworkManager.is_host():
@@ -373,3 +404,194 @@ func _rpc_round_restarted() -> void:
 	last_outcome.clear()
 	local_has_voted = false
 	round_restarted.emit()
+
+# ------------------------------------------------------------------ 7-Stage Trust Experiment
+
+func server_init_trust_experiment(peer_ids: Array[int], match_seed: int) -> void:
+	if not NetworkManager.is_host():
+		return
+	_server_trust_match = TrustExperiment.generate_match(peer_ids, match_seed)
+	_server_trust_completed.clear()
+	_server_trust_theory_votes.clear()
+	_server_trust_final_votes.clear()
+	_server_trust_accusation_winner = ""
+	_server_trust_tie_round = false
+	trust_debrief.clear()
+	trust_board = [_server_trust_match["public_anchor"]]
+
+	for pid in peer_ids:
+		var pkt := TrustExperiment.private_packet_for(_server_trust_match, pid)
+		if pid == 1:
+			_apply_trust_private(pkt)
+		else:
+			_rpc_trust_private.rpc_id(pid, pkt)
+	NetBroadcast.to_registered(self, &"_rpc_trust_board", [trust_board], true)
+	_server_set_trust_stage(TrustExperiment.Stage.ISOLATION)
+
+func _server_set_trust_stage(new_stage: int) -> void:
+	_server_trust_completed.clear()
+	var sname := str(TrustExperiment.STAGE_NAMES.get(new_stage, "STAGE"))
+	var head := str(TrustExperiment.STAGE_HEADLINES.get(new_stage, ""))
+	if new_stage == TrustExperiment.Stage.MANIPULATION:
+		var dir_ev := "ECHO injected a contradictory memo challenging early consensus. Verify broken-circle seals."
+		(_server_trust_match["director_events"] as Array).append(dir_ev)
+		trust_board.append({"id": "echo_challenge", "title": "ECHO Consensus Memo", "body": "[RED ECHO LABEL] All five witnesses agreed Experiment 017 was authorized.", "authentic": false, "echo": true, "shared_by": "ECHO"})
+		NetBroadcast.to_registered(self, &"_rpc_trust_board", [trust_board], true)
+	NetBroadcast.to_registered(self, &"_rpc_trust_stage", [new_stage, sname, head], true)
+
+func request_trust_stage_complete(note_text: String = "") -> void:
+	if not NetworkManager.has_active_connection():
+		return
+	var cleaned := _sanitize_chat(note_text)
+	if multiplayer.is_server():
+		_server_handle_trust_complete(1, cleaned)
+	else:
+		_rpc_trust_complete.rpc_id(1, cleaned)
+
+func request_share_evidence_card(card_id: String) -> void:
+	if not NetworkManager.has_active_connection():
+		return
+	if multiplayer.is_server():
+		_server_handle_share_card(1, card_id)
+	else:
+		_rpc_trust_share_card.rpc_id(1, card_id)
+
+func request_trust_theory_vote(theory_id: String) -> void:
+	if not NetworkManager.has_active_connection():
+		return
+	if multiplayer.is_server():
+		_server_handle_theory_vote(1, theory_id)
+	else:
+		_rpc_trust_theory_vote.rpc_id(1, theory_id)
+
+func request_trust_final_vote(action_id: String) -> void:
+	if not NetworkManager.has_active_connection():
+		return
+	if multiplayer.is_server():
+		_server_handle_final_vote(1, action_id)
+	else:
+		_rpc_trust_final_vote.rpc_id(1, action_id)
+
+func host_advance_trust_stage() -> void:
+	if not NetworkManager.is_host() or trust_stage <= TrustExperiment.Stage.INACTIVE or trust_stage >= TrustExperiment.Stage.DEBRIEF:
+		return
+	if trust_stage == TrustExperiment.Stage.ACCUSATION:
+		_server_finish_accusation()
+	elif trust_stage == TrustExperiment.Stage.FINAL_DECISION:
+		_server_finish_final_decision()
+	else:
+		_server_set_trust_stage(trust_stage + 1)
+
+func _server_handle_trust_complete(peer_id: int, note: String) -> void:
+	if not LobbyManager.players.has(peer_id):
+		return
+	_server_trust_completed[peer_id] = true
+	var pname := LobbyManager.get_player_name(peer_id)
+	if not note.is_empty() and trust_stage == TrustExperiment.Stage.REUNION:
+		trust_board.append({"id": "obs_%d_%d" % [peer_id, trust_board.size()], "title": "Observation — " + pname, "body": note, "authentic": true, "echo": false, "shared_by": pname})
+		NetBroadcast.to_registered(self, &"_rpc_trust_board", [trust_board], true)
+	if _server_trust_completed.size() >= LobbyManager.players.size() and trust_stage < TrustExperiment.Stage.ACCUSATION:
+		_server_set_trust_stage(trust_stage + 1)
+
+func _server_handle_share_card(peer_id: int, card_id: String) -> void:
+	if not LobbyManager.players.has(peer_id):
+		return
+	var views: Dictionary = _server_trust_match.get("peer_views", {})
+	if not views.has(peer_id):
+		return
+	var pname := LobbyManager.get_player_name(peer_id)
+	for c in (views[peer_id] as Dictionary).get("private_cards", []):
+		if str(c["id"]) == card_id:
+			for existing in trust_board:
+				if str(existing.get("id", "")) == card_id:
+					return
+			var card_copy: Dictionary = (c as Dictionary).duplicate(true)
+			card_copy.erase("authentic") # Never leak truth field to board before Debrief
+			card_copy["shared_by"] = pname
+			trust_board.append(card_copy)
+			NetBroadcast.to_registered(self, &"_rpc_trust_board", [trust_board], true)
+			return
+
+func _server_handle_theory_vote(peer_id: int, theory_id: String) -> void:
+	if not LobbyManager.players.has(peer_id) or trust_stage != TrustExperiment.Stage.ACCUSATION:
+		return
+	if theory_id not in ["authorized", "unauthorized", "fabricated"]:
+		return
+	_server_trust_theory_votes[peer_id] = theory_id
+	if _server_trust_theory_votes.size() >= LobbyManager.players.size():
+		_server_finish_accusation()
+
+func _server_finish_accusation() -> void:
+	var res := TrustExperiment.evaluate_accusation(_server_trust_theory_votes)
+	if bool(res["tie"]) and not _server_trust_tie_round:
+		_server_trust_tie_round = true
+		_server_trust_theory_votes.clear()
+		NetBroadcast.to_registered(self, &"_rpc_broadcast_discussion", ["SYSTEM", "Theory vote tied (inconclusive). Short verification round opened — review the board and re-vote.", true], true)
+		return
+	_server_trust_accusation_winner = str(res["winner"]) if not str(res["winner"]).is_empty() else "inconclusive"
+	_server_trust_final_votes.clear()
+	_server_set_trust_stage(TrustExperiment.Stage.FINAL_DECISION)
+
+func _server_handle_final_vote(peer_id: int, action_id: String) -> void:
+	if not LobbyManager.players.has(peer_id) or trust_stage != TrustExperiment.Stage.FINAL_DECISION:
+		return
+	if action_id not in ["preserve", "escape", "trial"]:
+		return
+	_server_trust_final_votes[peer_id] = action_id
+	if _server_trust_final_votes.size() >= LobbyManager.players.size():
+		_server_finish_final_decision()
+
+func _server_finish_final_decision() -> void:
+	var res := TrustExperiment.evaluate_final_decision(_server_trust_final_votes)
+	var peer_names: Dictionary = {}
+	for pid in LobbyManager.players.keys():
+		peer_names[pid] = LobbyManager.get_player_name(pid)
+	var debrief := TrustExperiment.build_debrief(
+		_server_trust_match, peer_names, _server_trust_accusation_winner, str(res["action"]), _server_trust_completed.keys()
+	)
+	_server_set_trust_stage(TrustExperiment.Stage.DEBRIEF)
+	NetBroadcast.to_registered(self, &"_rpc_trust_debrief", [debrief], true)
+
+func _apply_trust_private(pkt: Dictionary) -> void:
+	trust_private = pkt.duplicate(true)
+	trust_private_received.emit(trust_private)
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_trust_private(pkt: Dictionary) -> void:
+	_apply_trust_private(pkt)
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_trust_stage(stage: int, sname: String, headline: String) -> void:
+	trust_stage = stage
+	trust_stage_headline = headline
+	trust_stage_changed.emit(stage, sname, headline)
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_trust_board(board: Array) -> void:
+	trust_board = board.duplicate(true)
+	trust_board_updated.emit(trust_board)
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_trust_debrief(debrief: Dictionary) -> void:
+	trust_debrief = debrief.duplicate(true)
+	trust_debrief_ready.emit(trust_debrief)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_trust_complete(note: String) -> void:
+	if multiplayer.is_server():
+		_server_handle_trust_complete(multiplayer.get_remote_sender_id(), note)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_trust_share_card(card_id: String) -> void:
+	if multiplayer.is_server():
+		_server_handle_share_card(multiplayer.get_remote_sender_id(), card_id)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_trust_theory_vote(theory_id: String) -> void:
+	if multiplayer.is_server():
+		_server_handle_theory_vote(multiplayer.get_remote_sender_id(), theory_id)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_trust_final_vote(action_id: String) -> void:
+	if multiplayer.is_server():
+		_server_handle_final_vote(multiplayer.get_remote_sender_id(), action_id)

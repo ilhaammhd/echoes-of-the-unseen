@@ -191,12 +191,16 @@ func _process(_delta: float) -> void:
 func show_dialogue(speaker: String, line: String) -> void:
 	_last_story_line_ms = Time.get_ticks_msec()
 	_set_subtitle(speaker, line)
+	if is_instance_valid(VoiceManager):
+		VoiceManager.speak(speaker, line)
 
 ## Atmospheric lines are dropped if a story line is still fresh on screen.
 func show_ambient_dialogue(speaker: String, line: String) -> bool:
 	if Time.get_ticks_msec() - _last_story_line_ms < STORY_LINE_PRIORITY_MS:
 		return false
 	_set_subtitle(speaker, line)
+	if is_instance_valid(VoiceManager):
+		VoiceManager.speak(speaker, line)
 	return true
 
 func _set_subtitle(speaker: String, line: String) -> void:
@@ -321,6 +325,46 @@ func show_ending(ending_id: String, title_text: String, summary_text: String) ->
 	row.add_theme_constant_override("separation", 12)
 	vb.add_child(row)
 	row.add_child(_make_button("New Game", true, func() -> void: ending_new_game_requested.emit()))
+	row.add_child(_make_button("Main Menu", false, func() -> void: ending_menu_requested.emit()))
+	ending_overlay.set_meta("ending_id", ending_id)
+	ending_overlay.visible = true
+
+func show_campaign_ending(ending_id: String, title_text: String, summary_text: String) -> void:
+	_clear(ending_overlay)
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(740, 480)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
+	ending_overlay.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var badge := Label.new()
+	badge.text = "EXPERIMENT 017 ENDING (%d OF 7 UNLOCKED)" % CampaignSave.unlocked_endings().size()
+	badge.add_theme_font_size_override("font_size", 12)
+	badge.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	vb.add_child(badge)
+
+	var hdr := Label.new()
+	hdr.text = title_text
+	hdr.add_theme_font_size_override("font_size", 26)
+	hdr.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	vb.add_child(hdr)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(scroll)
+	var desc := Label.new()
+	desc.text = summary_text
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 14)
+	scroll.add_child(desc)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	vb.add_child(row)
+	row.add_child(_make_button("New Campaign", true, func() -> void: ending_new_game_requested.emit()))
 	row.add_child(_make_button("Main Menu", false, func() -> void: ending_menu_requested.emit()))
 	ending_overlay.set_meta("ending_id", ending_id)
 	ending_overlay.visible = true

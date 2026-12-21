@@ -31,6 +31,12 @@ static func get_texture(id: String) -> ImageTexture:
 			img = _make_radio_dial(256, 64)
 		"room_plaque":
 			img = _make_room_plaque(160, 64)
+		"concrete":
+			img = _make_concrete(256)
+		"floor_tile":
+			img = _make_floor_tile(256)
+		"metal_panel":
+			img = _make_metal_panel(256)
 		_:
 			img = Image.create(4, 4, false, Image.FORMAT_RGBA8)
 			img.fill(Color(0.2, 0.2, 0.22))
@@ -250,4 +256,49 @@ static func _make_room_plaque(w: int, h: int) -> Image:
 				col = dark
 			var brush := (_hash(x / 4, y) - 0.5) * 0.05
 			img.set_pixel(x, y, Color(clampf(col.r + brush, 0.0, 1.0), clampf(col.g + brush, 0.0, 1.0), clampf(col.b + brush, 0.0, 1.0), 1.0))
+	return img
+
+static func _make_concrete(sz: int) -> Image:
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var base := Color(0.24, 0.25, 0.27)
+	for y in range(sz):
+		for x in range(sz):
+			var n1 := (_hash(x / 4, y / 4) - 0.5) * 0.08
+			var n2 := (_hash(x, y) - 0.5) * 0.04
+			var seam := -0.05 if (x % 64 < 2 or y % 64 < 2) else 0.0
+			var v := clampf(n1 + n2 + seam, -0.14, 0.14)
+			img.set_pixel(x, y, Color(clampf(base.r + v, 0.0, 1.0), clampf(base.g + v, 0.0, 1.0), clampf(base.b + v, 0.0, 1.0), 1.0))
+	return img
+
+static func _make_floor_tile(sz: int) -> Image:
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var tile_a := Color(0.18, 0.19, 0.21)
+	var tile_b := Color(0.15, 0.16, 0.18)
+	var grout := Color(0.08, 0.085, 0.095)
+	for y in range(sz):
+		for x in range(sz):
+			if x % 32 < 2 or y % 32 < 2:
+				img.set_pixel(x, y, grout)
+			else:
+				var checker := ((x / 32) + (y / 32)) % 2 == 0
+				var base := tile_a if checker else tile_b
+				var grain := (_hash(x, y) - 0.5) * 0.03
+				img.set_pixel(x, y, Color(clampf(base.r + grain, 0.0, 1.0), clampf(base.g + grain, 0.0, 1.0), clampf(base.b + grain, 0.0, 1.0), 1.0))
+	return img
+
+static func _make_metal_panel(sz: int) -> Image:
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var base := Color(0.20, 0.22, 0.25)
+	var rivet := Color(0.32, 0.34, 0.38)
+	for y in range(sz):
+		for x in range(sz):
+			var col := base
+			var brush := (_hash(x / 8, y) - 0.5) * 0.025
+			if x % 64 < 2 or y % 64 < 2:
+				col = base.darkened(0.45)
+			elif (x % 64 == 6 or x % 64 == 58) and (y % 64 == 6 or y % 64 == 58):
+				col = rivet
+			else:
+				col = Color(clampf(base.r + brush, 0.0, 1.0), clampf(base.g + brush, 0.0, 1.0), clampf(base.b + brush, 0.0, 1.0), 1.0)
+			img.set_pixel(x, y, col)
 	return img

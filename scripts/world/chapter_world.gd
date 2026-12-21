@@ -1,0 +1,333 @@
+class_name ChapterWorld
+extends Node3D
+## Builds and manages the 3D environment for any of the 12 Experiment 017 laps.
+## Lightweight, modular, GL Compatibility-friendly, with zero recursive mirrors.
+## Supports safe cosmetic Director anomalies without altering colliders or required clues.
+
+const PHONE_RING_INTERVAL := 2.6
+
+var _chapter_root: Node3D = null
+var _world_env: WorldEnvironment = null
+var _main_light: OmniLight3D = null
+var _accent_light: OmniLight3D = null
+var _phone_audio: AudioStreamPlayer3D = null
+var _phone_ringing: bool = false
+var _phone_ring_timer: float = 0.0
+var _cosmetic_nodes: Array[Node3D] = []
+var _double_node: Node3D = null
+var _double_waypoints: Array = []
+var _replay_tween: Tween = null
+var _interactables: Dictionary = {}
+
+func _ready() -> void:
+	name = "ChapterWorld"
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+
+func _process(delta: float) -> void:
+	if _phone_ringing and is_instance_valid(_phone_audio):
+		_phone_ring_timer -= delta
+		if _phone_ring_timer <= 0.0:
+			_phone_ring_timer = PHONE_RING_INTERVAL
+			_phone_audio.stream = AudioEngine.get_stream("phone_ring")
+			_phone_audio.play()
+
+func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
+	clear_world()
+	_chapter_root = Node3D.new()
+	_chapter_root.name = "Lap_%02d" % int(ch.get("index", 1))
+	add_child(_chapter_root)
+
+	var rm: Dictionary = ch.get("room", {})
+	var sz_arr: Array = rm.get("size", [10.0, 10.0])
+	var sx := float(sz_arr[0])
+	var sz := float(sz_arr[1])
+	var h := float(rm.get("height", 3.2))
+
+	var mat_wall := _textured_mat(str(rm.get("wall", "concrete")), _col(rm.get("wall_tint", [0.8, 0.8, 0.85])), 0.85, Vector3(maxf(2.0, sx * 0.35), maxf(1.2, h * 0.45), 1.0))
+	var mat_floor := _textured_mat(str(rm.get("floor", "floor_tile")), _col(rm.get("floor_tint", [0.75, 0.75, 0.78])), 0.78, Vector3(maxf(2.0, sx * 0.4), maxf(2.0, sz * 0.4), 1.0))
+	var mat_ceil := _flat_mat(Color(0.06, 0.065, 0.075), 0.92)
+	var mat_trim := _flat_mat(Color(0.07, 0.065, 0.06), 0.72)
+
+	# Floor, ceiling, and four enclosing walls with collision
+	_tbox(_chapter_root, "Floor", Vector3(0.0, -0.15, 0.0), Vector3(sx, 0.3, sz), mat_floor, true)
+	_tbox(_chapter_root, "Ceiling", Vector3(0.0, h + 0.1, 0.0), Vector3(sx, 0.2, sz), mat_ceil, true)
+	_tbox(_chapter_root, "NorthWall", Vector3(0.0, h * 0.5, -sz * 0.5), Vector3(sx, h, 0.2), mat_wall, true)
+	_tbox(_chapter_root, "SouthWall", Vector3(0.0, h * 0.5, sz * 0.5), Vector3(sx, h, 0.2), mat_wall, true)
+	_tbox(_chapter_root, "WestWall", Vector3(-sx * 0.5, h * 0.5, 0.0), Vector3(0.2, h, sz), mat_wall, true)
+	_tbox(_chapter_root, "EastWall", Vector3(sx * 0.5, h * 0.5, 0.0), Vector3(0.2, h, sz), mat_wall, true)
+
+	# Subtle ceiling ribs & baseboards for architectural depth
+	_tbox(_chapter_root, "BaseN", Vector3(0.0, 0.08, -sz * 0.5 + 0.12), Vector3(sx - 0.2, 0.16, 0.05), mat_trim, false)
+	_tbox(_chapter_root, "BaseS", Vector3(0.0, 0.08, sz * 0.5 - 0.12), Vector3(sx - 0.2, 0.16, 0.05), mat_trim, false)
+	_tbox(_chapter_root, "BaseW", Vector3(-sx * 0.5 + 0.12, 0.08, 0.0), Vector3(0.05, 0.16, sz - 0.2), mat_trim, false)
+	_tbox(_chapter_root, "BaseE", Vector3(sx * 0.5 - 0.12, 0.08, 0.0), Vector3(0.05, 0.16, sz - 0.2), mat_trim, false)
+
+	var transparent_names: Array = ch.get("transparent", [])
+	for p in ch.get("props", []):
+		var pname := str(p[0])
+		var pos := _vec3(p[1])
+		var size := _vec3(p[2])
+		var col := _col(p[3])
+		if transparent_names.has(pname):
+			var gmat := StandardMaterial3D.new()
+			gmat.albedo_color = Color(col.r, col.g, col.b, 0.26)
+			gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			gmat.roughness = 0.15
+			_tbox(_chapter_root, pname, pos, size, gmat, true)
+		else:
+			_tbox(_chapter_root, pname, pos, size, _flat_mat(col, 0.72), true)
+
+	for cp in ch.get("cosmetic", []):
+		var mi := _tbox(_chapter_root, str(cp[0]), _vec3(cp[1]), _vec3(cp[2]), _flat_mat(_col(cp[3]), 0.78), false)
+		_cosmetic_nodes.append(mi)
+
+	# 3D architectural labels / engraved signs formatted with seeded context
+	for sg in ch.get("signs", []):
+		var lbl := Label3D.new()
+		lbl.text = str(sg[0]).format(ctx)
+		lbl.position = _vec3(sg[1])
+		lbl.rotation.y = deg_to_rad(float(sg[2]))
+		lbl.pixel_size = 0.004
+		lbl.font_size = int(clampf(float(sg[3]) * 180.0, 20.0, 96.0))
+		lbl.modulate = _col(sg[4])
+		lbl.outline_modulate = Color(0.02, 0.02, 0.03, 0.9)
+		lbl.outline_size = 8
+		lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		_chapter_root.add_child(lbl)
+
+	# Optional NPC figure (Mara behind glass in Lap 5)
+	if ch.has("npc"):
+		var npc_d: Dictionary = ch["npc"]
+		_spawn_silhouette(_chapter_root, str(npc_d.get("name", "NPC")), _vec3(npc_d["pos"]), Color(0.22, 0.26, 0.30))
+
+	# Optional projection Double (Lap 6 / replay zone)
+	if ch.has("double_zone"):
+		_double_waypoints = ch["double_zone"]
+		var start_wp: Array = _double_waypoints[0]
+		_double_node = _spawn_silhouette(_chapter_root, "RECONSTRUCTION", Vector3(float(start_wp[0]), 0.0, float(start_wp[1])), Color(0.32, 0.42, 0.65), true)
+
+	# Interactables
+	for it in ch.get("interactables", []):
+		var body := _make_interactable(_chapter_root, it)
+		_interactables[str(it["id"])] = body
+		if bool(it.get("ringing", false)):
+			_phone_audio = AudioStreamPlayer3D.new()
+			_phone_audio.name = "PhoneAudio3D"
+			_phone_audio.bus = "SFX"
+			_phone_audio.unit_size = 4.0
+			_phone_audio.max_distance = 14.0
+			body.add_child(_phone_audio)
+			set_phone_ringing(true)
+
+	# Lighting (bright enough for mobile screens while keeping atmospheric contrast)
+	_main_light = OmniLight3D.new()
+	_main_light.name = "ChapterMainLight"
+	_main_light.position = Vector3(0.0, h - 0.35, 0.0)
+	_main_light.light_color = _col(rm.get("light", [0.88, 0.86, 0.82]))
+	_main_light.light_energy = float(rm.get("light_energy", 1.6)) * 1.15
+	_main_light.omni_range = maxf(sx, sz) * 1.25
+	_main_light.shadow_enabled = bool(SettingsManager.get_setting("shadows_enabled", false))
+	_chapter_root.add_child(_main_light)
+
+	# Secondary fill light for elongated corridors/vaults
+	if sz > 10.5:
+		for z_off in [-sz * 0.28, sz * 0.28]:
+			var fill := OmniLight3D.new()
+			fill.position = Vector3(0.0, h - 0.4, z_off)
+			fill.light_color = _main_light.light_color
+			fill.light_energy = 1.15
+			fill.omni_range = 8.5
+			_chapter_root.add_child(fill)
+
+	_accent_light = OmniLight3D.new()
+	_accent_light.name = "ChapterAccentLight"
+	_accent_light.position = Vector3(sx * 0.25, h * 0.65, -sz * 0.32)
+	_accent_light.light_color = _col(rm.get("accent", [0.9, 0.14, 0.12]))
+	_accent_light.light_energy = 0.65
+	_accent_light.omni_range = 7.5
+	_chapter_root.add_child(_accent_light)
+
+	_world_env = WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.015, 0.018, 0.025)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.28, 0.30, 0.36)
+	env.ambient_light_energy = 0.92
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.03, 0.035, 0.045)
+	env.fog_density = 0.014
+	_world_env.environment = env
+	_chapter_root.add_child(_world_env)
+
+func clear_world() -> void:
+	_phone_ringing = false
+	_phone_audio = null
+	_cosmetic_nodes.clear()
+	_double_node = null
+	_double_waypoints.clear()
+	_interactables.clear()
+	if _replay_tween and _replay_tween.is_valid():
+		_replay_tween.kill()
+	if is_instance_valid(_chapter_root):
+		_chapter_root.queue_free()
+		_chapter_root = null
+
+func set_phone_ringing(ringing: bool) -> void:
+	_phone_ringing = ringing
+	_phone_ring_timer = 0.3 if ringing else 0.0
+	if not ringing and is_instance_valid(_phone_audio) and _phone_audio.playing:
+		_phone_audio.stop()
+
+func apply_shadow_setting() -> void:
+	if is_instance_valid(_main_light):
+		_main_light.shadow_enabled = bool(SettingsManager.get_setting("shadows_enabled", false))
+
+# ------------------------------------------------------------------ Director safe effects
+
+func trigger_cosmetic_shift() -> void:
+	for n in _cosmetic_nodes:
+		if is_instance_valid(n):
+			n.rotation.y += PI
+	if is_instance_valid(_accent_light) and not bool(SettingsManager.get_setting("flash_safe_mode", false)):
+		var base := _accent_light.light_energy
+		var tw := create_tween()
+		tw.tween_property(_accent_light, "light_energy", base * 2.1, 0.25)
+		tw.tween_property(_accent_light, "light_energy", base, 0.65)
+
+func trigger_npc_replay() -> void:
+	if not is_instance_valid(_double_node):
+		# Spawn a temporary labelled reconstruction silhouette in the corridor if none exists
+		_double_node = _spawn_silhouette(_chapter_root, "RECONSTRUCTION", Vector3(0.0, 0.0, 1.5), Color(0.35, 0.45, 0.7), true)
+		_double_waypoints = [[0.0, 1.5], [0.0, -4.5]]
+	if _double_waypoints.size() < 2 or bool(SettingsManager.get_setting("reduce_motion", false)):
+		return
+	var a: Array = _double_waypoints[0]
+	var b: Array = _double_waypoints[1]
+	_double_node.position = Vector3(float(a[0]), 0.0, float(a[1]))
+	if _replay_tween and _replay_tween.is_valid():
+		_replay_tween.kill()
+	_replay_tween = create_tween()
+	_replay_tween.tween_property(_double_node, "position", Vector3(float(b[0]), 0.0, float(b[1])), 3.8).set_trans(Tween.TRANS_SINE)
+
+func trigger_ambient_silence() -> void:
+	AudioEngine.set_tension_level(0.02)
+	if is_inside_tree():
+		get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
+			AudioEngine.set_tension_level(0.28)
+		)
+
+# ------------------------------------------------------------------ builders
+
+func _spawn_silhouette(parent: Node3D, label_txt: String, pos: Vector3, color: Color, translucent: bool = false) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Silhouette_" + label_txt
+	root.position = pos
+	parent.add_child(root)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.55 if translucent else 1.0)
+	if translucent:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.emission_enabled = true
+		mat.emission = color * 0.45
+	var torso := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.24
+	cap.height = 1.45
+	torso.mesh = cap
+	torso.position = Vector3(0.0, 0.85, 0.0)
+	torso.material_override = mat
+	root.add_child(torso)
+	var head := MeshInstance3D.new()
+	var sph := SphereMesh.new()
+	sph.radius = 0.16
+	head.mesh = sph
+	head.position = Vector3(0.0, 1.68, 0.0)
+	head.material_override = mat
+	root.add_child(head)
+	var tag := Label3D.new()
+	tag.text = label_txt
+	tag.position = Vector3(0.0, 2.02, 0.0)
+	tag.pixel_size = 0.0035
+	tag.font_size = 34
+	tag.modulate = Color(0.92, 0.92, 0.96, 0.9)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	root.add_child(tag)
+	return root
+
+func _make_interactable(parent: Node3D, it: Dictionary) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "IT_" + str(it["id"])
+	body.position = _vec3(it["pos"])
+	body.set_meta("interaction_id", str(it["id"]))
+	body.set_meta("display_name", str(it["name"]))
+	body.set_meta("action_verb", str(it["verb"]))
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = _col(it["color"])
+	mat.roughness = 0.48
+	if it.has("emissive"):
+		mat.emission_enabled = true
+		mat.emission = _col(it["emissive"])
+		mat.emission_energy_multiplier = 1.2
+
+	var size := _vec3(it["size"])
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	body.add_child(mi)
+	body.set_meta("base_material", mat)
+
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	# Ensure thin wall plaques/posters are still easy to target with raycast
+	bs.size = Vector3(maxf(size.x, 0.25), maxf(size.y, 0.25), maxf(size.z, 0.25))
+	cs.shape = bs
+	body.add_child(cs)
+	parent.add_child(body)
+	return body
+
+func _tbox(parent: Node3D, label: String, pos: Vector3, size: Vector3, mat: Material, with_collision: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = label
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)
+	if with_collision:
+		var sb := StaticBody3D.new()
+		sb.name = label + "_Col"
+		sb.position = pos
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = size
+		cs.shape = bs
+		sb.add_child(cs)
+		parent.add_child(sb)
+	return mi
+
+func _textured_mat(tex_id: String, tint: Color, rough: float, uv_scale: Vector3) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ProceduralTextures.get_texture(tex_id)
+	mat.albedo_color = tint
+	mat.roughness = rough
+	mat.uv1_scale = uv_scale
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return mat
+
+func _flat_mat(color: Color, rough: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = rough
+	return mat
+
+static func _vec3(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+static func _col(a: Array) -> Color:
+	return Color(float(a[0]), float(a[1]), float(a[2]))

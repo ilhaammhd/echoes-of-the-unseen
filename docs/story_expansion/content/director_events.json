@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "status": "example event catalog; validate against actual game flags and effect registry",
+  "events": [
+    {
+      "id": "e_phone_contradiction",
+      "mode": "single",
+      "lap": 1,
+      "phase": "explore",
+      "requires_flags": [
+        "phone_answered"
+      ],
+      "blocked_by_flags": [
+        "register_verified"
+      ],
+      "effect_type": "journal_message",
+      "description": "The voice changes its suggested order. Verify the register.",
+      "weight": 2,
+      "max_triggers": 1,
+      "cooldown_seconds": 60,
+      "may_modify_required_clues": false
+    },
+    {
+      "id": "e_corridor_chair",
+      "mode": "single",
+      "lap": 2,
+      "phase": "explore",
+      "requires_flags": [
+        "reference_photo_seen"
+      ],
+      "blocked_by_flags": [
+        "comparison_in_progress"
+      ],
+      "effect_type": "cosmetic_prop_change",
+      "description": "Move a nonessential chair in an optional alcove.",
+      "weight": 3,
+      "max_triggers": 1,
+      "cooldown_seconds": 90,
+      "may_modify_required_clues": false
+    },
+    {
+      "id": "e_double_replay",
+      "mode": "single",
+      "lap": 6,
+      "phase": "explore",
+      "requires_flags": [
+        "projection_ready"
+      ],
+      "blocked_by_flags": [],
+      "effect_type": "npc_replay",
+      "description": "Play a recorded route in a marked projection area.",
+      "weight": 2,
+      "max_triggers": 1,
+      "cooldown_seconds": 120,
+      "may_modify_required_clues": false
+    },
+    {
+      "id": "e_consensus_challenge",
+      "mode": "multi",
+      "lap": null,
+      "phase": "manipulation",
+      "requires_flags": [
+        "group_claim_submitted"
+      ],
+      "blocked_by_flags": [
+        "vote_open"
+      ],
+      "effect_type": "evidence_challenge",
+      "description": "Provide a contradictory optional memo with verifiable provenance.",
+      "weight": 4,
+      "max_triggers": 1,
+      "cooldown_seconds": 90,
+      "may_modify_required_clues": false
+    },
+    {
+      "id": "e_private_memo",
+      "mode": "multi",
+      "lap": null,
+      "phase": "investigation",
+      "requires_flags": [
+        "private_terminal_ready"
+      ],
+      "blocked_by_flags": [],
+      "effect_type": "private_clue",
+      "description": "Give one participant a fabricated auxiliary report; maintain an independent public anchor.",
+      "weight": 3,
+      "max_triggers": 1,
+      "cooldown_seconds": 120,
+      "may_modify_required_clues": false
+    },
+    {
+      "id": "e_silence",
+      "mode": "both",
+      "lap": null,
+      "phase": "explore",
+      "requires_flags": [
+        "quiet_interval_elapsed"
+      ],
+      "blocked_by_flags": [
+        "critical_audio_playing"
+      ],
+      "effect_type": "ambient_change",
+      "description": "Fade ambient hum briefly. Never mute mandatory cues.",
+      "weight": 1,
+      "max_triggers": 2,
+      "cooldown_seconds": 180,
+      "may_modify_required_clues": false
+    }
+  ]
+}
