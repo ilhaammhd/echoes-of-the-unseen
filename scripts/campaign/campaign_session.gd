@@ -8,6 +8,20 @@ extends Node
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const DIRECTOR_TICK_SEC := 12.0
 
+const LAP_CLIFFHANGERS: Dictionary = {
+	1: ["YOU CAUGHT THE FIRST LIE", "Your own handwriting was in yesterday's register — and you refused to trust the phone's trap.", "NEXT — LAP 02: THE CORRIDOR OF DOORS\nThree doors lead out of Sector B. Only one matches the physical broken-circle seal — and the hallway remembers your footsteps before you take them."],
+	2: ["THE CORRIDOR DID NOT FOOL YOU", "You tracked the real physical seal instead of the shifting hallway.", "NEXT — LAP 03: THE SURVEILLANCE ARCHIVE\nSecurity cameras show you opening a drawer before the seal broke. Did you — or did ECHO re-cut the tape?"],
+	3: ["TIMELINE TAMPERING EXPOSED", "The mechanical printer counter proved the surveillance footage was edited.", "NEXT — LAP 04: THE MEMORY LAB\nECHO offers you a warm childhood memory. Look closely at the dates on its receipt."],
+	4: ["MEMORY MASK UNCOVERED", "Ledger records show you voluntarily masked your own identity to return as an unbiased witness.", "NEXT — LAP 05: THE OTHER PARTICIPANT\nSomeone is alive behind the observation glass. Her name is Mara — and she has a warning."],
+	5: ["POWER RE-ROUTED", "You wired the archive bus the way Mara drew it — outside ECHO's override.", "NEXT — LAP 06: THE DOUBLE\nA figure wearing your silhouette is walking through the optical chamber ahead of you."],
+	6: ["THE RECONSTRUCTION BROKEN", "The Double was an archived playback of your earlier route — not another person.", "NEXT — LAP 07: THE IDENTITY ROOM\nTwo personnel cards wait inside. One calls you Chief Scientist. Only one seal is real."],
+	7: ["TRUE IDENTITY RECOVERED", "Card VA-0017 confirms you were the Archive Technician protecting the independent record.", "NEXT — LAP 08: THE SEALED GATE\nMaintenance engineer M. Orlov locked this gate to keep ECHO out. Check the access logs."],
+	8: ["GATE UNLOCKED", "You traced M. Orlov's real work order through the lockdown gate.", "NEXT — LAP 09: THE CORE RELAY\nDr. Vale left a final tape recording before the 2009 shutdown — and a signed Stop Order."],
+	9: ["STOP ORDER RECOVERED", "Dr. Vale's authorization expired in 2009. ECHO has been running Experiment 017 without consent.", "NEXT — LAP 10: THE WITNESS CHAMBER\nFive empty chairs. Five fragments. Every contradiction now points to one hidden truth."],
+	10: ["ALL FRAGMENTS ALIGNED", "Every physical anchor matches. ECHO can no longer rewrite what you proved.", "NEXT — LAP 11: THE FINAL DECISION\nWalk into the Control Chamber. You decide whether Experiment 017 ends forever — or begins Attempt 18."],
+	11: ["DECISION RECORDED", "Your choice is locked into the archive.", "NEXT — LAP 12: THE LAST DOOR\nStep outside and see which reality was waiting for you."]
+}
+
 var world: ChapterWorld
 var hud: GameHud
 var player: CharacterBody3D
@@ -23,6 +37,10 @@ var _director_timer: float = DIRECTOR_TICK_SEC
 var _active_modal: Control = null
 var _transition_busy: bool = false
 var _noncanonical_replay: bool = false
+var _coach_stage: int = 0
+var _spawn_pos: Vector3 = Vector3.ZERO
+var _hint_step: int = 0
+var _contradiction_shown: bool = false
 
 func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> void:
 	name = "CampaignSession"
@@ -108,12 +126,16 @@ func _load_current_chapter(with_fade: bool) -> void:
 	var apply_fn := func() -> void:
 		world.load_chapter(_chapter_def, _context)
 		var sp: Array = _chapter_def.get("spawn", [0.0, 3.0])
-		player.reset_view(Vector3(float(sp[0]), 0.1, float(sp[1])), deg_to_rad(float(_chapter_def.get("spawn_yaw", 0.0))))
+		_spawn_pos = Vector3(float(sp[0]), 0.1, float(sp[1]))
+		player.reset_view(_spawn_pos, deg_to_rad(float(_chapter_def.get("spawn_yaw", 0.0))))
 		if state.has_flag("phone_answered"):
 			world.set_phone_ringing(false)
 		if is_instance_valid(MusicDirector):
 			MusicDirector.set_chapter_mood(state.chapter)
+		_coach_stage = 1 if (state.chapter == 1 and not state.has_flag("phone_answered")) else 0
+		_hint_step = 0
 		_refresh_hud()
+		_update_coach_tip()
 		_queue_lines(_chapter_def.get("intro", []))
 		_transition_busy = false
 
@@ -126,11 +148,27 @@ func _load_current_chapter(with_fade: bool) -> void:
 func _process(delta: float) -> void:
 	if state != null and not _transition_busy and state.ending.is_empty():
 		state.playtime += delta
+		if _coach_stage == 1 and is_instance_valid(player) and player.position.distance_to(_spawn_pos) > 0.75:
+			_coach_stage = 2
+			_update_coach_tip()
 	if not _transition_busy and _active_modal == null and state != null and state.ending.is_empty():
 		_director_timer -= delta
 		if _director_timer <= 0.0:
 			_director_timer = DIRECTOR_TICK_SEC
 			_tick_director()
+
+func _update_coach_tip() -> void:
+	if not is_instance_valid(hud):
+		return
+	var touch := SettingsManager.should_show_touch_controls()
+	if _coach_stage == 1:
+		hud.show_coach_tip("STEP 1: Drag the LEFT circle to walk toward the glowing red TELEPHONE" if touch else "STEP 1: Use WASD to walk toward the glowing red TELEPHONE")
+	elif _coach_stage == 2:
+		hud.show_coach_tip("STEP 2: Drag the RIGHT side to aim at the TELEPHONE, then tap ANSWER TELEPHONE" if touch else "STEP 2: Aim at the TELEPHONE and press E to answer")
+	elif _coach_stage == 3:
+		hud.show_coach_tip("STEP 3: Follow the red beacon to the PAPER REGISTER — don't trust the voice yet!")
+	else:
+		hud.clear_coach_tip()
 
 func _tick_director() -> void:
 	state.set_flag("quiet_interval_elapsed", state.playtime >= 25.0)
@@ -174,10 +212,47 @@ func get_current_objective() -> String:
 
 func _refresh_hud() -> void:
 	var tag := " [REPLAY]" if _noncanonical_replay else ""
-	hud.set_status("LAP %02d/12 — %s%s  |  FRAGMENTS %d/5  |  C %d/3" % [
-		state.chapter, str(_chapter_def.get("title", "")).to_upper(), tag, state.fragment_count(), state.corroboration_count()
+	var objs: Array = _chapter_def.get("objectives", [])
+	var done_steps := 0
+	var next_flag := ""
+	for pair in objs:
+		var fl := str(pair[0])
+		if not fl.is_empty() and state.has_flag(fl):
+			done_steps += 1
+		elif next_flag.is_empty():
+			next_flag = fl
+	var step_num := mini(done_steps + 1, maxi(objs.size(), 1))
+	hud.set_status("LAP %02d/12 — %s%s  |  CLUES %d/5  |  STEP %d/%d" % [
+		state.chapter, str(_chapter_def.get("title", "")).to_upper(), tag, state.fragment_count(), step_num, maxi(objs.size(), 1)
 	])
-	hud.set_objective("OBJECTIVE: " + get_current_objective())
+	hud.set_objective("GOAL: " + get_current_objective())
+	_update_objective_beacon(next_flag)
+
+func _update_objective_beacon(next_flag: String) -> void:
+	if not is_instance_valid(world):
+		return
+	var target_id := ""
+	if next_flag.is_empty():
+		for it in _chapter_def.get("interactables", []):
+			if str(it.get("kind", "")) == "exit":
+				target_id = str(it["id"])
+				break
+	else:
+		var pid := str(_chapter_def.get("puzzle_id", ""))
+		if next_flag == pid + "_solved":
+			target_id = str(_chapter_def.get("puzzle_station", ""))
+		else:
+			for it in _chapter_def.get("interactables", []):
+				for st in it.get("stages", []):
+					if (st.get("sets", []) as Array).has(next_flag):
+						target_id = str(it["id"])
+						break
+				if not target_id.is_empty():
+					break
+				if str(it.get("kind", "")) in ["choice", "final_choice"] and next_flag.ends_with("_made"):
+					target_id = str(it["id"])
+					break
+	world.set_objective_target(target_id)
 
 func set_controls_locked(locked: bool) -> void:
 	if is_instance_valid(player):
@@ -250,20 +325,39 @@ func _handle_read(it: Dictionary) -> void:
 		break
 	if not played:
 		_queue_lines(it.get("repeat", [["THOUGHT", "Nothing else to note."]]))
+	if state.chapter == 1:
+		if state.has_flag("phone_answered") and not state.has_flag("register_verified"):
+			_coach_stage = 3
+			_update_coach_tip()
+		elif state.has_flag("register_verified"):
+			_coach_stage = 0
+			_update_coach_tip()
+			if not _contradiction_shown and DisplayServer.get_name() != "headless":
+				_contradiction_shown = true
+				_show_contradiction_card()
 	_refresh_hud()
 	_persist()
+
+func _collect_puzzle_clues() -> Array[String]:
+	var out: Array[String] = []
+	var jsize := state.journal.size()
+	for i in range(maxi(0, jsize - 4), jsize):
+		out.append(str(state.journal[i]))
+	return out
 
 func _open_puzzle() -> void:
 	var pid := str(_chapter_def["puzzle_id"])
 	if state.has_flag(pid + "_solved"):
 		hud.show_dialogue("THOUGHT", "Already solved.")
 		return
+	_hint_step = 0
 	var modal := PuzzleModal.new()
-	modal.setup(PuzzleLogic.public_view(_puzzle_variant))
+	modal.setup(PuzzleLogic.public_view(_puzzle_variant), _collect_puzzle_clues())
 	modal.closed.connect(_close_modal)
 	modal.hint_requested.connect(func() -> void:
-		var att := int(state.puzzle_attempts.get(pid, 0))
-		modal.show_hint(PuzzleLogic.hint(_puzzle_variant, att))
+		var hint_txt := PuzzleLogic.hint(_puzzle_variant, _hint_step)
+		_hint_step += 1
+		modal.show_hint(hint_txt)
 	)
 	modal.submitted.connect(func(sub: Variant) -> void: _on_puzzle_submitted(modal, pid, sub))
 	_show_modal(modal)
@@ -282,6 +376,7 @@ func _on_puzzle_submitted(modal: PuzzleModal, pid: String, sub: Variant) -> void
 		if not jtxt.is_empty():
 			state.add_journal(jtxt)
 		_close_modal()
+		hud.show_coach_tip("✓ DECEPTION CAUGHT! You verified the physical proof — follow the red beacon.", false)
 		_queue_lines(rew.get("lines", [["THOUGHT", "Verified."]]))
 		_refresh_hud()
 		_persist()
@@ -354,10 +449,116 @@ func _handle_exit(it: Dictionary) -> void:
 	if state.chapter >= ChapterLibrary.chapters().size():
 		_resolve_ending()
 	else:
+		var finished_lap := state.chapter
 		state.chapter += 1
 		_persist()
 		AudioEngine.play_sfx("loop_warp", -4.0)
+		if DisplayServer.get_name() != "headless" and LAP_CLIFFHANGERS.has(finished_lap):
+			_show_lap_cliffhanger(finished_lap)
+		else:
+			_load_current_chapter(true)
+
+func _show_contradiction_card() -> void:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(720, 340)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT_HI, true))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "CONTRADICTION FOUND — HOW TO SOLVE THIS GAME"
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	vb.add_child(hdr)
+
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 12)
+	vb.add_child(cols)
+
+	var left_box := PanelContainer.new()
+	left_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_box.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	cols.add_child(left_box)
+	var ll := Label.new()
+	ll.text = "TELEPHONE VOICE CLAIMED:\n\"Press the wall plates %s.\"\n\nStatus: UNVERIFIED VOICE" % str(_context.get("phone_order", "A-B-C"))
+	ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ll.add_theme_font_size_override("font_size", 13)
+	ll.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	left_box.add_child(ll)
+
+	var right_box := PanelContainer.new()
+	right_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_box.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, false))
+	cols.add_child(right_box)
+	var rl := Label.new()
+	rl.text = "PAPER REGISTER PROVES:\n\"Press plates in ascending notch count [1] → [2] → [3].\"\n\nStatus: PHYSICAL PROOF"
+	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rl.add_theme_font_size_override("font_size", 13)
+	rl.add_theme_color_override("font_color", UITheme.COL_OK)
+	right_box.add_child(rl)
+
+	var rule := Label.new()
+	rule.text = "DETECTIVE RULE: Voices and red ECHO screens can mislead you. Physical numbers, paper logs, and broken-circle seals never lie. Now head to the WALL PLATES."
+	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rule.add_theme_font_size_override("font_size", 13)
+	rule.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	vb.add_child(rule)
+
+	var ok_btn := Button.new()
+	ok_btn.text = "Got It — Inspect the Wall Plates ▶"
+	UITheme.style_button(ok_btn, true, 44.0)
+	ok_btn.pressed.connect(_close_modal)
+	vb.add_child(ok_btn)
+	_show_modal(card)
+
+func _show_lap_cliffhanger(finished_lap: int) -> void:
+	var info: Array = LAP_CLIFFHANGERS.get(finished_lap, ["LAP SOLVED", "Clue recorded.", "Continue deeper into the facility."])
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(720, 340)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT_HI, true))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var badge := Label.new()
+	badge.text = "CASE UPDATE  •  LAP %02d OF 12 COMPLETE" % finished_lap
+	badge.add_theme_font_size_override("font_size", 12)
+	badge.add_theme_color_override("font_color", UITheme.COL_OK)
+	vb.add_child(badge)
+
+	var title := Label.new()
+	title.text = str(info[0])
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	vb.add_child(title)
+
+	var recap := Label.new()
+	recap.text = str(info[1])
+	recap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	recap.add_theme_font_size_override("font_size", 14)
+	recap.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	vb.add_child(recap)
+
+	var hook_box := PanelContainer.new()
+	hook_box.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	vb.add_child(hook_box)
+	var hook := Label.new()
+	hook.text = str(info[2])
+	hook.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hook.add_theme_font_size_override("font_size", 14)
+	hook.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	hook_box.add_child(hook)
+
+	var next_btn := Button.new()
+	next_btn.text = "Enter Lap %02d  ▶" % state.chapter
+	UITheme.style_button(next_btn, true, 46.0)
+	next_btn.pressed.connect(func() -> void:
+		_close_modal()
 		_load_current_chapter(true)
+	)
+	vb.add_child(next_btn)
+	_show_modal(card)
 
 func _resolve_ending() -> void:
 	var choice_id := state.final_choice if not state.final_choice.is_empty() else "leave"

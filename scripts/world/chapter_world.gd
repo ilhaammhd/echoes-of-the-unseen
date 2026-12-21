@@ -18,6 +18,9 @@ var _double_node: Node3D = null
 var _double_waypoints: Array = []
 var _replay_tween: Tween = null
 var _interactables: Dictionary = {}
+var _beacon_node: Node3D = null
+var _beacon_base_y: float = 0.0
+var _beacon_time: float = 0.0
 
 func _ready() -> void:
 	name = "ChapterWorld"
@@ -30,6 +33,10 @@ func _process(delta: float) -> void:
 			_phone_ring_timer = PHONE_RING_INTERVAL
 			_phone_audio.stream = AudioEngine.get_stream("phone_ring")
 			_phone_audio.play()
+	if is_instance_valid(_beacon_node) and _beacon_node.visible:
+		_beacon_time += delta * 2.8
+		_beacon_node.position.y = _beacon_base_y + sin(_beacon_time) * 0.08
+		_beacon_node.rotation.y += delta * 1.6
 
 func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	clear_world()
@@ -164,6 +171,7 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 func clear_world() -> void:
 	_phone_ringing = false
 	_phone_audio = null
+	_beacon_node = null
 	_cosmetic_nodes.clear()
 	_double_node = null
 	_double_waypoints.clear()
@@ -173,6 +181,35 @@ func clear_world() -> void:
 	if is_instance_valid(_chapter_root):
 		_chapter_root.queue_free()
 		_chapter_root = null
+
+## Highlights the current objective interactable with a subtle pulsing 3D beacon so players never feel lost.
+func set_objective_target(interaction_id: String) -> void:
+	if is_instance_valid(_beacon_node):
+		_beacon_node.queue_free()
+		_beacon_node = null
+	if interaction_id.is_empty() or not _interactables.has(interaction_id) or not is_instance_valid(_chapter_root):
+		return
+	var target: StaticBody3D = _interactables[interaction_id]
+	if not is_instance_valid(target):
+		return
+	var sz: Vector3 = target.get_meta("box_size", Vector3(0.4, 0.4, 0.4))
+	_beacon_node = Node3D.new()
+	_beacon_node.name = "ObjectiveBeacon"
+	_beacon_base_y = target.position.y + sz.y * 0.5 + 0.52
+	_beacon_node.position = Vector3(target.position.x, _beacon_base_y, target.position.z)
+	var diamond := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(0.14, 0.20, 0.14)
+	diamond.mesh = pm
+	diamond.rotation.x = PI
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.32, 0.26)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.22, 0.18)
+	mat.emission_energy_multiplier = 2.4
+	diamond.material_override = mat
+	_beacon_node.add_child(diamond)
+	_chapter_root.add_child(_beacon_node)
 
 func set_phone_ringing(ringing: bool) -> void:
 	_phone_ringing = ringing
@@ -273,6 +310,7 @@ func _make_interactable(parent: Node3D, it: Dictionary) -> StaticBody3D:
 		mat.emission_energy_multiplier = 1.2
 
 	var size := _vec3(it["size"])
+	body.set_meta("box_size", size)
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
@@ -280,6 +318,18 @@ func _make_interactable(parent: Node3D, it: Dictionary) -> StaticBody3D:
 	mi.material_override = mat
 	body.add_child(mi)
 	body.set_meta("base_material", mat)
+
+	# Clean floating object label so players can immediately recognize interactables in 3D space
+	var name_tag := Label3D.new()
+	name_tag.text = str(it.get("name", "")).to_upper()
+	name_tag.position = Vector3(0.0, size.y * 0.5 + 0.22, 0.0)
+	name_tag.pixel_size = 0.0026
+	name_tag.font_size = 34
+	name_tag.modulate = Color(0.95, 0.94, 0.90, 0.88)
+	name_tag.outline_modulate = Color(0.02, 0.02, 0.04, 0.92)
+	name_tag.outline_size = 10
+	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	body.add_child(name_tag)
 
 	# Give ringing telephones a recognizable handset silhouette, crimson indicator LED, and local glow
 	if bool(it.get("ringing", false)):

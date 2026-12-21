@@ -9,6 +9,9 @@ signal hint_requested
 signal closed
 
 var _view: Dictionary = {}
+var _clues: Array[String] = []
+var _hint_count: int = 0
+var _hint_btn: Button = null
 var _seq_order: Array[String] = []
 var _seq_display: Label = null
 var _seq_buttons: Dictionary = {}
@@ -19,9 +22,10 @@ var _round_btns: Array = []
 var _feedback_lbl: Label = null
 var _hint_lbl: Label = null
 
-func setup(public_view: Dictionary) -> void:
+func setup(public_view: Dictionary, clues: Array[String] = []) -> void:
 	_view = public_view
-	custom_minimum_size = Vector2(760, 480)
+	_clues = clues
+	custom_minimum_size = Vector2(780, 510)
 	add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
 	_build()
 
@@ -63,6 +67,26 @@ func _build() -> void:
 	prompt.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	vb.add_child(prompt)
 
+	if not _clues.is_empty():
+		var clue_card := PanelContainer.new()
+		clue_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+		vb.add_child(clue_card)
+		var cvb := VBoxContainer.new()
+		cvb.add_theme_constant_override("separation", 3)
+		clue_card.add_child(cvb)
+		var chdr := Label.new()
+		chdr.text = "CLUES YOU FOUND (COMPARE BEFORE DECIDING)"
+		chdr.add_theme_font_size_override("font_size", 11)
+		chdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+		cvb.add_child(chdr)
+		for cl in _clues:
+			var cl_lbl := Label.new()
+			cl_lbl.text = "• " + cl
+			cl_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			cl_lbl.add_theme_font_size_override("font_size", 12)
+			cl_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+			cvb.add_child(cl_lbl)
+
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size.y = 240
@@ -98,11 +122,15 @@ func _build() -> void:
 	footer.add_theme_constant_override("separation", 10)
 	vb.add_child(footer)
 
-	var hint_btn := Button.new()
-	hint_btn.text = "Request Hint"
-	UITheme.style_button(hint_btn, false, 42.0)
-	hint_btn.pressed.connect(func() -> void: hint_requested.emit())
-	footer.add_child(hint_btn)
+	_hint_btn = Button.new()
+	_hint_btn.text = "Need a Hint?"
+	UITheme.style_button(_hint_btn, false, 42.0)
+	_hint_btn.pressed.connect(func() -> void:
+		_hint_count += 1
+		_hint_btn.text = "More Help (%d/3)" % mini(_hint_count + 1, 3) if _hint_count < 3 else "Hint Shown (3/3)"
+		hint_requested.emit()
+	)
+	footer.add_child(_hint_btn)
 
 	if str(_view.get("kind", "")) == PuzzleLogic.KIND_SEQUENCE:
 		var clr_btn := Button.new()

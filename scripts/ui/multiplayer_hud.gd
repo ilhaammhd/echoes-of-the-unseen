@@ -437,12 +437,24 @@ func _on_trust_board_changed(_b: Array) -> void:
 func _on_trust_debrief(_d: Dictionary) -> void:
 	_refresh_trust_panel()
 
+const STAGE_COACH_TIPS: Dictionary = {
+	TrustExperiment.Stage.ISOLATION: "WHAT TO DO: Keep your screen hidden! Verify your symbol and remember your private clock — someone else's clock will NOT match yours.",
+	TrustExperiment.Stage.REUNION: "WHAT TO DO: Post your clock to the Board and ask your friends what time they saw. Spot the first contradiction!",
+	TrustExperiment.Stage.INVESTIGATION: "WHAT TO DO: Share a private clue card to build trust — or hold it back if you suspect a Manipulator is watching.",
+	TrustExperiment.Stage.MANIPULATION: "SUSPICION ALERT: Conflicting evidence is now in play! Compare serial numbers and dates before trusting anyone.",
+	TrustExperiment.Stage.SEPARATION: "WHAT TO DO: Each player sees a different zone clue. Authenticate, then quiz each other to catch who is bluffing.",
+	TrustExperiment.Stage.ACCUSATION: "MOMENT OF TRUTH: Vote on the true theory AND accuse the friend you think misled the group.",
+	TrustExperiment.Stage.FINAL_DECISION: "FINAL CHOICE: Your group vote decides whether Experiment 017 ends forever — or repeats.",
+	TrustExperiment.Stage.DEBRIEF: "CASE CLOSED — Want another round? Every rematch shuffles brand-new secret roles, clocks, and contradictions!"
+}
+
 func _refresh_trust_panel() -> void:
 	if not is_instance_valid(_trust_stage_lbl):
 		return
 	var st := VotingManager.trust_stage
 	var sname := str(TrustExperiment.STAGE_NAMES.get(st, "THE TRUST EXPERIMENT"))
-	_trust_stage_lbl.text = "STAGE %s  —  %s" % [sname, VotingManager.trust_stage_headline]
+	var tip := str(STAGE_COACH_TIPS.get(st, VotingManager.trust_stage_headline))
+	_trust_stage_lbl.text = "STAGE %s  —  %s" % [sname, tip]
 
 	_trust_board_lbl.clear()
 	if st == TrustExperiment.Stage.DEBRIEF and not VotingManager.trust_debrief.is_empty():

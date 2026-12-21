@@ -20,6 +20,8 @@ const STORY_LINE_PRIORITY_MS := 7000
 var top_status_label: Label
 var objective_label: Label
 var status_card: PanelContainer
+var coach_pill: PanelContainer
+var coach_label: Label
 var controls_hint_label: Label
 var fps_label: Label
 var crosshair_label: Label
@@ -114,6 +116,26 @@ func _build() -> void:
 	st_vb.add_child(objective_label)
 
 	fps_label = _make_label(root, Vector2(26, 94), 12, UITheme.COL_MUTED)
+
+	coach_pill = PanelContainer.new()
+	coach_pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	coach_pill.offset_left = -280.0
+	coach_pill.offset_right = 280.0
+	coach_pill.offset_top = 86.0
+	coach_pill.offset_bottom = 128.0
+	coach_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach_pill.visible = false
+	coach_pill.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	root.add_child(coach_pill)
+
+	coach_label = Label.new()
+	coach_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coach_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	coach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	coach_label.add_theme_font_size_override("font_size", 13)
+	coach_label.add_theme_color_override("font_color", UITheme.COL_OK)
+	coach_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach_pill.add_child(coach_label)
 
 	crosshair_label = Label.new()
 	crosshair_label.text = "+"
@@ -364,6 +386,17 @@ func set_status(text: String) -> void:
 
 func set_objective(text: String) -> void:
 	objective_label.text = text
+
+func show_coach_tip(text: String, accent: bool = false) -> void:
+	if not is_instance_valid(coach_pill) or not is_instance_valid(coach_label):
+		return
+	coach_label.text = text
+	coach_label.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI if accent else UITheme.COL_OK)
+	coach_pill.visible = not text.is_empty()
+
+func clear_coach_tip() -> void:
+	if is_instance_valid(coach_pill):
+		coach_pill.visible = false
 
 func set_controls_hint(text: String) -> void:
 	controls_hint_label.text = text
