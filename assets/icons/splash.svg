@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="44%" r="60%">
+      <stop offset="0%" stop-color="#14161e"/>
+      <stop offset="100%" stop-color="#050609"/>
+    </radialGradient>
+    <linearGradient id="crimson" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c2262b" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#c2262b" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#c2262b" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <!-- Fractured Mirror Emblem -->
+  <rect x="572" y="128" width="136" height="176" rx="8" fill="#0b0d12" stroke="#50545e" stroke-width="4"/>
+  <path d="M640 206 L584 146 M640 206 L696 158 M640 206 L688 282 M640 206 L592 288" stroke="#c2262b" stroke-width="2" stroke-opacity="0.72"/>
+  <circle cx="640" cy="196" r="18" fill="#050608"/>
+  <path d="M608 264 C608 232 672 232 672 264 Z" fill="#050608"/>
+  <circle cx="634" cy="194" r="2.5" fill="#e6393e"/>
+  <circle cx="646" cy="194" r="2.5" fill="#e6393e"/>
+  <!-- Title Typography -->
+  <text x="640" y="378" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="44" fill="#f0f0f2" letter-spacing="10">ECHOES OF THE UNSEEN</text>
+  <rect x="380" y="400" width="520" height="2" fill="url(#crimson)"/>
+  <text x="640" y="438" text-anchor="middle" font-family="monospace" font-size="16" fill="#9a9ea8" letter-spacing="6">ROOM 404  |  PSYCHOLOGICAL HORROR</text>
+</svg>
