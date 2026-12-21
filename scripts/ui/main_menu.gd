@@ -99,16 +99,29 @@ func _build_ui() -> void:
 	page.add_child(outer)
 
 	var subtitle := Label.new()
-	subtitle.text = "PSYCHOLOGICAL THRILLER  •  ARCHIVE EDITION"
+	subtitle.text = "MYSTERY & DEDUCTION THRILLER  •  ARCHIVE EDITION"
 	subtitle.add_theme_font_size_override("font_size", 11)
 	subtitle.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	outer.add_child(subtitle)
 
+	var brand_row := HBoxContainer.new()
+	brand_row.add_theme_constant_override("separation", 16)
+	outer.add_child(brand_row)
+
+	var logo_tex := load("res://assets/icons/icon_192.png")
+	if logo_tex is Texture2D:
+		var logo_rect := TextureRect.new()
+		logo_rect.texture = logo_tex
+		logo_rect.custom_minimum_size = Vector2(76, 76)
+		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		brand_row.add_child(logo_rect)
+
 	var title := Label.new()
 	title.text = "E C H O E S\nO F   T H E   U N S E E N"
-	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", UITheme.COL_TEXT)
-	outer.add_child(title)
+	brand_row.add_child(title)
 
 	var sep := ColorRect.new()
 	sep.custom_minimum_size = Vector2(220, 2)
@@ -167,6 +180,15 @@ func _build_ui() -> void:
 		_show_multiplayer_submenu(true)
 	)
 	_primary_box.add_child(mp_btn)
+
+	var howto_btn := Button.new()
+	howto_btn.text = "How to Play"
+	UITheme.style_frameless_menu_button(howto_btn, false, 42.0)
+	howto_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_how_to_play()
+	)
+	_primary_box.add_child(howto_btn)
 
 	var settings_btn := Button.new()
 	settings_btn.text = "Settings & Accessibility"
@@ -230,9 +252,9 @@ func _build_ui() -> void:
 	page.add_child(spacer_bot)
 
 	var footer_lbl := Label.new()
-	footer_lbl.text = "OFFLINE SINGLE-PLAYER   •   LOCAL WI-FI MULTIPLAYER   •   HEADPHONES RECOMMENDED"
+	footer_lbl.text = "NO GORE   •   NO JUMP-SCARES   •   PURE LOGIC & DEDUCTION   •   OFFLINE & LOCAL WI-FI"
 	footer_lbl.add_theme_font_size_override("font_size", 11)
-	footer_lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64, 0.72))
+	footer_lbl.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64, 0.78))
 	page.add_child(footer_lbl)
 
 	_modal_layer = CenterContainer.new()
@@ -418,6 +440,70 @@ func _open_campaign_menu() -> void:
 			_transition_and_call(func() -> void: GameManager.start_campaign_chapter_replay(idx))
 		)
 		row.add_child(go)
+
+	_modal_layer.add_child(card)
+	_modal_layer.visible = true
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = false
+
+func _open_how_to_play() -> void:
+	_clear_modal()
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(760, 470)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_BORDER, true))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var hdr := Label.new()
+	hdr.text = "HOW TO PLAY — MYSTERY & DEDUCTION GUIDE"
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	top.add_child(hdr)
+
+	var close_btn := Button.new()
+	close_btn.text = "Got It"
+	UITheme.style_button(close_btn, true, 38.0)
+	close_btn.pressed.connect(_clear_modal)
+	top.add_child(close_btn)
+
+	var intro := Label.new()
+	intro.text = "ECHOES OF THE UNSEEN is a safe, thinking-first detective thriller. No gore, no jump-scares — every puzzle has a fair, logical answer."
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.add_theme_font_size_override("font_size", 13)
+	intro.add_theme_color_override("font_color", UITheme.COL_OK)
+	vb.add_child(intro)
+
+	var steps: Array[Array] = [
+		["1. EXPLORE & LISTEN",
+		"• Android: Drag the left thumbstick to walk, drag the right side of the screen to look around, aim the center dot at any object, and tap the red action button.\n• PC: WASD to move, Mouse to look, E to interact, Tab for Journal, Esc for Menu.\n• Phones, radios, intercoms, and speakers answer back with spoken voice clues."],
+		["2. VERIFY IN YOUR JOURNAL",
+		"• Do not blindly trust the first voice or any red [ECHO LABEL] screen — machines can reorder footage or suggest wrong codes.\n• Open JOURNAL (top-right button or Tab) to compare claims against physical anchors: embossed notches, broken-circle seals, mechanical printer counters, and paper registers."],
+		["3. SOLVE & DECIDE (SOLO OR LOCAL WI-FI)",
+		"• Solo (Experiment 017): Solve 12 escalating mystery laps and choose from 7 endings. If stuck, tap 'Request Hint' inside any puzzle.\n• Multiplayer (2–5 Friends on Same Wi-Fi): Host a room, share your local IP, compare conflicting observations on the shared Evidence Board, and vote together."]
+	]
+
+	for st in steps:
+		var box := PanelContainer.new()
+		box.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+		vb.add_child(box)
+		var svb := VBoxContainer.new()
+		svb.add_theme_constant_override("separation", 4)
+		box.add_child(svb)
+		var sh := Label.new()
+		sh.text = str(st[0])
+		sh.add_theme_font_size_override("font_size", 13)
+		sh.add_theme_color_override("font_color", UITheme.COL_TEXT)
+		svb.add_child(sh)
+		var sb := Label.new()
+		sb.text = str(st[1])
+		sb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sb.add_theme_font_size_override("font_size", 12)
+		sb.add_theme_color_override("font_color", UITheme.COL_MUTED)
+		svb.add_child(sb)
 
 	_modal_layer.add_child(card)
 	_modal_layer.visible = true
