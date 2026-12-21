@@ -225,7 +225,7 @@ func _build_ui() -> void:
 		"res://assets/intro/shot_06_printer_chairs.jpg",
 		"2–5 FRIENDS  •  SAME WI-FI",
 		"THE TRUST EXPERIMENT",
-		"Play together over local Wi-Fi with secret roles, conflicting clues, shared Evidence Board & voting.",
+		"3 fast phases over local Wi-Fi: get a secret role & clock clue, debate contradictions, and vote out the liar.",
 		"PLAY WITH FRIENDS",
 		false,
 		func() -> void:

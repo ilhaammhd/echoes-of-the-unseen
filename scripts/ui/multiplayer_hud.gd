@@ -37,31 +37,50 @@ func _ready() -> void:
 	add_child(outer)
 
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
 	outer.add_child(top)
 
 	_phase_banner = Label.new()
-	_phase_banner.text = "ROOM 404 — DECEPTION SESSION"
+	_phase_banner.text = "THE TRUST EXPERIMENT  •  1. CLUES  →  2. DISCUSS  →  3. VOTE"
 	_phase_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_phase_banner.add_theme_font_size_override("font_size", 17)
+	_phase_banner.add_theme_font_size_override("font_size", 16)
 	_phase_banner.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	top.add_child(_phase_banner)
 
 	_timer_lbl = Label.new()
-	_timer_lbl.custom_minimum_size.x = 90
+	_timer_lbl.custom_minimum_size.x = 76
 	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_timer_lbl.add_theme_font_size_override("font_size", 16)
 	_timer_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 	top.add_child(_timer_lbl)
 
 	var close_btn := Button.new()
-	close_btn.text = "Return to Room (Tab)"
+	close_btn.text = "Return to Room"
 	UITheme.style_button(close_btn, false, 36.0)
 	close_btn.pressed.connect(func() -> void: closed.emit())
 	top.add_child(close_btn)
 
-	# Private Role Card
+	# Simple 1-Line Phase Guide (replaces cluttered 7-stage checklist)
+	var guide_card := PanelContainer.new()
+	guide_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	outer.add_child(guide_card)
+	_trust_stage_lbl = Label.new()
+	_trust_stage_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_trust_stage_lbl.add_theme_font_size_override("font_size", 13)
+	_trust_stage_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+	guide_card.add_child(_trust_stage_lbl)
+
+	# Keep hidden references so existing TrustExperiment signals stay 100% safe
+	_trust_board_lbl = RichTextLabel.new()
+	_trust_board_lbl.visible = false
+	outer.add_child(_trust_board_lbl)
+	_trust_actions_row = HBoxContainer.new()
+	_trust_actions_row.visible = false
+	outer.add_child(_trust_actions_row)
+
+	# Private Secret Role & Clock Card (Keep Hidden!)
 	var role_card := PanelContainer.new()
-	role_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(false, Color(0.76, 0.15, 0.17, 0.65)))
+	role_card.add_theme_stylebox_override("panel", UITheme.make_panel_style(false, Color(0.84, 0.18, 0.20, 0.78)))
 	outer.add_child(role_card)
 
 	var role_vb := VBoxContainer.new()
@@ -78,26 +97,6 @@ func _ready() -> void:
 	_role_instr_lbl.add_theme_font_size_override("font_size", 13)
 	_role_instr_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
 	role_vb.add_child(_role_instr_lbl)
-
-	# 7-Stage Trust Experiment Bar & Shared Evidence Board Summary
-	var trust_card := PanelContainer.new()
-	trust_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
-	outer.add_child(trust_card)
-	var tvb := VBoxContainer.new()
-	tvb.add_theme_constant_override("separation", 5)
-	trust_card.add_child(tvb)
-	_trust_stage_lbl = Label.new()
-	_trust_stage_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_trust_stage_lbl.add_theme_font_size_override("font_size", 12)
-	_trust_stage_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
-	tvb.add_child(_trust_stage_lbl)
-	_trust_board_lbl = RichTextLabel.new()
-	_trust_board_lbl.custom_minimum_size.y = 48
-	_trust_board_lbl.scroll_following = true
-	tvb.add_child(_trust_board_lbl)
-	_trust_actions_row = HBoxContainer.new()
-	_trust_actions_row.add_theme_constant_override("separation", 6)
-	tvb.add_child(_trust_actions_row)
 
 	# Main Split: Left = Players (Accuse / Shield / Vote) & Personal Clues; Right = Discussion & Outcome
 	var split := HBoxContainer.new()
@@ -204,7 +203,7 @@ func _ready() -> void:
 	outer.add_child(footer)
 
 	_rematch_btn = Button.new()
-	_rematch_btn.text = "Start New Deception Round"
+	_rematch_btn.text = "▶  Play Next Round (Shuffle Roles)"
 	_rematch_btn.visible = false
 	UITheme.style_button(_rematch_btn, true, 42.0)
 	_rematch_btn.pressed.connect(func() -> void:
@@ -343,20 +342,28 @@ func _refresh_clues() -> void:
 
 func refresh_all() -> void:
 	var phase := VotingManager.current_phase
-	var phase_name := "INVESTIGATION"
+	var step_str := "PHASE 1/3: EXPLORE & CLUES"
+	var guide_str := "STEP 1: Keep your screen secret! Read your role below, then tap 'Return to Room' to inspect 1–2 objects for clues."
 	match phase:
 		VotingManager.Phase.DISCUSSION:
-			phase_name = "DISCUSSION & ACCUSATION"
+			step_str = "PHASE 2/3: DISCUSS & EXPOSE"
+			guide_str = "STEP 2: Talk out loud or in chat! Compare your secret clock & clues with friends to catch who is lying."
 		VotingManager.Phase.VOTING:
-			phase_name = "VOTING"
+			step_str = "PHASE 3/3: VOTE THE LIAR"
+			guide_str = "STEP 3: Tap VOTE next to the friend you think is the Manipulator (or tap Skip if unsure)."
 		VotingManager.Phase.OUTCOME:
-			phase_name = "FINAL OUTCOME"
+			step_str = "ROUND REVEAL"
+			guide_str = "CASE CLOSED! Everyone's hidden roles are revealed below — ready for another round?"
 
-	_phase_banner.text = "ROOM " + LobbyManager.lobby_room_code + "   |   PHASE: " + phase_name
+	_phase_banner.text = "ROOM " + LobbyManager.lobby_room_code + "   |   " + step_str
 	_timer_lbl.text = (str(VotingManager.phase_time_left) + "s") if VotingManager.phase_time_left > 0 else ""
+	if is_instance_valid(_trust_stage_lbl):
+		_trust_stage_lbl.text = guide_str
 
 	var rtitle := RoleManager.my_role_title if not RoleManager.my_role_title.is_empty() else "Assigning..."
-	_role_title_lbl.text = "YOUR HIDDEN ROLE:  " + rtitle.to_upper()
+	var pkt: Dictionary = VotingManager.trust_private
+	var clock_txt := ("   •   YOUR SECRET CLOCK: " + str(pkt.get("local_clock", ""))) if not str(pkt.get("local_clock", "")).is_empty() else ""
+	_role_title_lbl.text = "SECRET ROLE (HIDE SCREEN):  " + rtitle.to_upper() + clock_txt
 	_role_instr_lbl.text = RoleManager.my_role_instructions
 	_refresh_clues()
 
@@ -437,77 +444,6 @@ func _on_trust_board_changed(_b: Array) -> void:
 func _on_trust_debrief(_d: Dictionary) -> void:
 	_refresh_trust_panel()
 
-const STAGE_COACH_TIPS: Dictionary = {
-	TrustExperiment.Stage.ISOLATION: "WHAT TO DO: Keep your screen hidden! Verify your symbol and remember your private clock — someone else's clock will NOT match yours.",
-	TrustExperiment.Stage.REUNION: "WHAT TO DO: Post your clock to the Board and ask your friends what time they saw. Spot the first contradiction!",
-	TrustExperiment.Stage.INVESTIGATION: "WHAT TO DO: Share a private clue card to build trust — or hold it back if you suspect a Manipulator is watching.",
-	TrustExperiment.Stage.MANIPULATION: "SUSPICION ALERT: Conflicting evidence is now in play! Compare serial numbers and dates before trusting anyone.",
-	TrustExperiment.Stage.SEPARATION: "WHAT TO DO: Each player sees a different zone clue. Authenticate, then quiz each other to catch who is bluffing.",
-	TrustExperiment.Stage.ACCUSATION: "MOMENT OF TRUTH: Vote on the true theory AND accuse the friend you think misled the group.",
-	TrustExperiment.Stage.FINAL_DECISION: "FINAL CHOICE: Your group vote decides whether Experiment 017 ends forever — or repeats.",
-	TrustExperiment.Stage.DEBRIEF: "CASE CLOSED — Want another round? Every rematch shuffles brand-new secret roles, clocks, and contradictions!"
-}
-
 func _refresh_trust_panel() -> void:
-	if not is_instance_valid(_trust_stage_lbl):
-		return
-	var st := VotingManager.trust_stage
-	var sname := str(TrustExperiment.STAGE_NAMES.get(st, "THE TRUST EXPERIMENT"))
-	var tip := str(STAGE_COACH_TIPS.get(st, VotingManager.trust_stage_headline))
-	_trust_stage_lbl.text = "STAGE %s  —  %s" % [sname, tip]
-
-	_trust_board_lbl.clear()
-	if st == TrustExperiment.Stage.DEBRIEF and not VotingManager.trust_debrief.is_empty():
-		var d: Dictionary = VotingManager.trust_debrief
-		_trust_board_lbl.append_text("%s | True Chronology: %s | Stop Serial: %s\n" % [
-			str(d.get("group_summary", "")), " -> ".join(d.get("canonical_order", [])), str(d.get("stop_serial", ""))
-		])
-		for rr in d.get("role_results", []):
-			_trust_board_lbl.append_text("• %s (%s): %s — %s\n" % [
-				str(rr["name"]), str(rr["role"]), "SUCCESS" if bool(rr["success"]) else "FAILED", str(rr["note"])
-			])
-	else:
-		var pkt: Dictionary = VotingManager.trust_private
-		if not pkt.is_empty():
-			_trust_board_lbl.append_text("PRIVATE: Clock %s | %s (%s)\n" % [
-				str(pkt.get("local_clock", "")), str(pkt.get("separation_zone", "")), str(pkt.get("separation_clue", ""))
-			])
-		for card in VotingManager.trust_board:
-			_trust_board_lbl.append_text("[BOARD] %s: %s\n" % [str(card.get("title", "")), str(card.get("body", ""))])
-
-	for c in _trust_actions_row.get_children():
-		c.queue_free()
-
-	var pkt: Dictionary = VotingManager.trust_private
-	match st:
-		TrustExperiment.Stage.ISOLATION:
-			_add_trust_btn("Verify Symbol (%s)" % str(pkt.get("isolation_reference", "CHECK")), true, func() -> void: VotingManager.request_trust_stage_complete())
-		TrustExperiment.Stage.REUNION:
-			_add_trust_btn("Post Clock (%s) to Board" % str(pkt.get("local_clock", "")), true, func() -> void:
-				VotingManager.request_trust_stage_complete("Saw local clock %s." % str(pkt.get("local_clock", "")))
-			)
-		TrustExperiment.Stage.INVESTIGATION, TrustExperiment.Stage.MANIPULATION:
-			for card in pkt.get("private_cards", []):
-				var cid := str(card["id"])
-				_add_trust_btn("Share: " + str(card["title"]), false, func() -> void: VotingManager.request_share_evidence_card(cid))
-			_add_trust_btn("Ready for Next Stage", true, func() -> void: VotingManager.request_trust_stage_complete())
-		TrustExperiment.Stage.SEPARATION:
-			_add_trust_btn("Authenticate & Ready", true, func() -> void: VotingManager.request_trust_stage_complete())
-		TrustExperiment.Stage.ACCUSATION:
-			for th in TrustExperiment.THEORIES:
-				var tid := str(th["id"])
-				_add_trust_btn("Vote: " + tid.capitalize(), tid == "unauthorized", func() -> void: VotingManager.request_trust_theory_vote(tid))
-		TrustExperiment.Stage.FINAL_DECISION:
-			for act in TrustExperiment.FINAL_ACTIONS:
-				var aid := str(act["id"])
-				_add_trust_btn(aid.capitalize(), aid == "preserve", func() -> void: VotingManager.request_trust_final_vote(aid))
-
-	if NetworkManager.is_host() and st > TrustExperiment.Stage.INACTIVE and st < TrustExperiment.Stage.DEBRIEF:
-		_add_trust_btn("Host: Next Stage", false, func() -> void: VotingManager.host_advance_trust_stage())
-
-func _add_trust_btn(label: String, accent: bool, cb: Callable) -> void:
-	var b := Button.new()
-	b.text = label
-	UITheme.style_button(b, accent, 32.0)
-	b.pressed.connect(cb)
-	_trust_actions_row.add_child(b)
+	# Kept lightweight so TrustExperiment state updates refresh the simplified 3-phase Role & Clock header cleanly.
+	refresh_all()
