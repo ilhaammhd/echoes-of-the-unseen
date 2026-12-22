@@ -21,6 +21,8 @@ const STORY_LINE_PRIORITY_MS := 7000
 var top_status_label: Label
 var objective_label: Label
 var status_card: PanelContainer
+var compass_pill: PanelContainer
+var compass_label: Label
 var coach_pill: PanelContainer
 var coach_label: Label
 var controls_hint_label: Label
@@ -118,6 +120,25 @@ func _build() -> void:
 	st_vb.add_child(objective_label)
 
 	fps_label = _make_label(root, Vector2(26, 94), 12, UITheme.COL_MUTED)
+
+	compass_pill = PanelContainer.new()
+	compass_pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	compass_pill.offset_left = -255.0
+	compass_pill.offset_right = 255.0
+	compass_pill.offset_top = 18.0
+	compass_pill.offset_bottom = 62.0
+	compass_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	compass_pill.visible = false
+	compass_pill.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	root.add_child(compass_pill)
+
+	compass_label = Label.new()
+	compass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	compass_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	compass_label.add_theme_font_size_override("font_size", 14)
+	compass_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.80))
+	compass_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	compass_pill.add_child(compass_label)
 
 	coach_pill = PanelContainer.new()
 	coach_pill.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -392,6 +413,17 @@ func set_status(text: String) -> void:
 
 func set_objective(text: String) -> void:
 	objective_label.text = text
+
+func set_compass(text: String, is_exit_open: bool = false) -> void:
+	if not is_instance_valid(compass_pill) or not is_instance_valid(compass_label):
+		return
+	compass_pill.visible = not text.is_empty()
+	compass_label.text = text
+	compass_label.add_theme_color_override("font_color", Color(0.32, 0.96, 0.58) if is_exit_open else Color(1.0, 0.92, 0.72))
+
+func clear_compass() -> void:
+	if is_instance_valid(compass_pill):
+		compass_pill.visible = false
 
 func show_coach_tip(text: String, accent: bool = false) -> void:
 	if not is_instance_valid(coach_pill) or not is_instance_valid(coach_label):

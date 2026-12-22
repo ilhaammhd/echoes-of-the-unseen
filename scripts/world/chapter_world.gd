@@ -29,6 +29,7 @@ var world_task: WorldTaskController = null
 var _room_size_vec := Vector2(8.0, 8.0)
 var _room_height_val: float = 3.0
 var _playable_min_z: float = -4.0
+var _room_obstacles: Array = []
 
 func _ready() -> void:
 	name = "ChapterWorld"
@@ -60,11 +61,13 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	_room_size_vec = Vector2(sx, sz)
 	_room_height_val = h
 	_playable_min_z = -sz * 0.5 + 0.14
+	_room_obstacles.clear()
 	var trans_names: Array = ch.get("transparent", [])
 	for pr in ch.get("props", []):
+		var ppos: Array = pr[1]
+		var psize: Array = pr[2]
+		_room_obstacles.append({"pos": _vec3(ppos), "half": _vec3(psize) * 0.5})
 		if str(pr[0]) in trans_names:
-			var psize: Array = pr[2]
-			var ppos: Array = pr[1]
 			if float(psize[0]) >= sx * 0.7:
 				_playable_min_z = maxf(_playable_min_z, float(ppos[2]) + 0.35)
 
@@ -143,6 +146,7 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	for it in ch.get("interactables", []):
 		var body := _make_interactable(_chapter_root, it)
 		_interactables[str(it["id"])] = body
+		_room_obstacles.append({"pos": _vec3(it["pos"]), "half": _vec3(it["size"]) * 0.5 + Vector3(0.35, 0.2, 0.35)})
 		if str(it.get("kind", "")) == "exit":
 			_exit_body = body
 		if it["id"] == "mirror":
@@ -258,11 +262,12 @@ func setup_world_task(puzzle_id: String, variant: Dictionary, already_solved: bo
 	if is_instance_valid(world_task):
 		world_task.queue_free()
 	world_task = WorldTaskController.new()
-	world_task.setup(_chapter_root, _interactables, _room_size_vec, _room_height_val, _exit_body, puzzle_id, variant, already_solved, _playable_min_z)
+	world_task.setup(_chapter_root, _interactables, _room_size_vec, _room_height_val, _exit_body, puzzle_id, variant, already_solved, _playable_min_z, _room_obstacles)
 	world_task.set_player(player_node)
 	return world_task
 
-## Highlights the current objective interactable with a subtle pulsing 3D beacon so players never feel lost.
+## Highlights the current objective interactable with an unmissable vertical light pillar
+## (emerald when Exit Door unlocks, crimson/gold for active clues/switches) and dims non-active labels.
 func set_objective_target(interaction_id: String) -> void:
 	if is_instance_valid(_beacon_node):
 		_beacon_node.queue_free()
@@ -270,6 +275,17 @@ func set_objective_target(interaction_id: String) -> void:
 	_beacon_target_id = ""
 	_beacon_target_name = ""
 	_beacon_target_pos = Vector3.ZERO
+
+	# Declutter the room: highlight ONLY the active objective label brightly, keep others subtle
+	for oid in _interactables.keys():
+		var ob: Node = _interactables[oid]
+		if is_instance_valid(ob):
+			var ol := ob.get_node_or_null("ObjectLabel") as Label3D
+			if ol:
+				var is_active := (str(oid) == interaction_id)
+				ol.modulate = Color(1.0, 0.96, 0.80, 1.0) if is_active else Color(0.82, 0.84, 0.88, 0.36)
+				ol.scale = Vector3.ONE * (1.16 if is_active else 0.88)
+
 	if interaction_id.is_empty() or not _interactables.has(interaction_id) or not is_instance_valid(_chapter_root):
 		return
 	var target: StaticBody3D = _interactables[interaction_id]
@@ -279,27 +295,51 @@ func set_objective_target(interaction_id: String) -> void:
 	_beacon_target_pos = target.global_position
 	var lbl_node := target.get_node_or_null("ObjectLabel") as Label3D
 	_beacon_target_name = lbl_node.text if lbl_node else interaction_id.to_upper()
+	var is_exit := (target == _exit_body)
+	var beacon_col := Color(0.22, 0.95, 0.52) if is_exit else Color(1.0, 0.28, 0.22)
+
 	var sz: Vector3 = target.get_meta("box_size", Vector3(0.4, 0.4, 0.4))
 	_beacon_node = Node3D.new()
 	_beacon_node.name = "ObjectiveBeacon"
-	_beacon_base_y = target.position.y + sz.y * 0.5 + 0.52
+	_beacon_base_y = target.position.y + sz.y * 0.5 + 0.54
 	_beacon_node.position = Vector3(target.position.x, _beacon_base_y, target.position.z)
+
+	# Floating pointer diamond
 	var diamond := MeshInstance3D.new()
 	var pm := PrismMesh.new()
-	pm.size = Vector3(0.14, 0.20, 0.14)
+	pm.size = Vector3(0.18, 0.24, 0.18)
 	diamond.mesh = pm
 	diamond.rotation.x = PI
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.32, 0.26)
+	mat.albedo_color = beacon_col
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.22, 0.18)
-	mat.emission_energy_multiplier = 2.4
+	mat.emission = beacon_col
+	mat.emission_energy_multiplier = 2.6
 	diamond.material_override = mat
+	diamond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beacon_node.add_child(diamond)
+
+	# Translucent vertical guiding light pillar so you spot the target instantly across the room
+	var pillar := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.055
+	cm.bottom_radius = 0.16
+	cm.height = 1.65
+	pillar.mesh = cm
+	pillar.position = Vector3(0, 0.65, 0)
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.albedo_color = Color(beacon_col.r, beacon_col.g, beacon_col.b, 0.16)
+	pillar.material_override = pmat
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beacon_node.add_child(pillar)
+
 	_chapter_root.add_child(_beacon_node)
 
 func get_objective_target_info() -> Dictionary:
-	return {"id": _beacon_target_id, "name": _beacon_target_name, "pos": _beacon_target_pos}
+	var is_ex: bool = (not _beacon_target_id.is_empty() and _interactables.get(_beacon_target_id) == _exit_body)
+	return {"id": _beacon_target_id, "name": _beacon_target_name, "pos": _beacon_target_pos, "is_exit": is_ex}
 
 func trigger_discovery_pulse(is_lie: bool = false) -> void:
 	if not is_instance_valid(_accent_light):

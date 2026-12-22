@@ -29,6 +29,7 @@ var _min_z: float = -4.0
 var _exit_pos := Vector3(0.0, 1.0, -3.9)
 var _exit_body: StaticBody3D = null
 var _interactables_ref: Dictionary = {}
+var _obstacles: Array[Dictionary] = [] # [{pos: Vector3, half: Vector3}]
 var _player_ref: Node3D = null
 
 # Switch / Breaker / Junction tracking
@@ -63,13 +64,18 @@ var _purge_hud_accum: float = 0.0
 const PURGE_DURATION_SEC := 45.0
 
 func setup(p_parent: Node3D, p_interactables: Dictionary, p_room_size: Vector2, p_height: float,
-		p_exit_body: StaticBody3D, p_puzzle_id: String, p_variant: Dictionary, already_solved: bool = false, p_min_z: float = -99.0) -> void:
+		p_exit_body: StaticBody3D, p_puzzle_id: String, p_variant: Dictionary, already_solved: bool = false,
+		p_min_z: float = -99.0, p_obstacles: Array = []) -> void:
 	name = "WorldTaskController"
 	_room_size = p_room_size
 	_room_height = p_height
 	_min_z = maxf(-p_room_size.y * 0.5 + 0.14, p_min_z)
 	_exit_body = p_exit_body
 	_interactables_ref = p_interactables
+	_obstacles.clear()
+	for ob in p_obstacles:
+		if typeof(ob) == TYPE_DICTIONARY:
+			_obstacles.append(ob)
 	if is_instance_valid(_exit_body):
 		_exit_pos = _exit_body.position
 	p_parent.add_child(self)
@@ -138,21 +144,92 @@ func _extract_labels(v: Dictionary) -> Array[String]:
 	out.resize(3)
 	return out
 
+func _clearance_score(p: Vector3, chosen: Array[Vector3]) -> float:
+	var best := 99.0
+	for ob in _obstacles:
+		var opos: Vector3 = ob.get("pos", Vector3.ZERO)
+		var ohalf: Vector3 = ob.get("half", Vector3(0.4, 0.5, 0.4))
+		# Signed box distance in XZ (ignoring high ceiling props above 2.3m)
+		if opos.y - ohalf.y > 2.25:
+			continue
+		var dx := maxf(0.0, absf(p.x - opos.x) - ohalf.x)
+		var dz := maxf(0.0, absf(p.z - opos.z) - ohalf.z)
+		var d := Vector2(dx, dz).length()
+		if d < best:
+			best = d
+	for cp in chosen:
+		var cd := Vector2(p.x - cp.x, p.z - cp.z).length()
+		if cd < 1.8:
+			best = minf(best, cd - 1.8)
+	return best
+
+func _pick_clear_wall_spots(count: int, y_height: float = 1.35) -> Array[Dictionary]:
+	var hx := _room_size.x * 0.5 - 0.15
+	var hz := _room_size.y * 0.5 - 0.15
+	var has_partition := (_min_z > -hz + 0.6)
+	var z_top := _min_z + 0.65
+	var z_bot := hz - 0.65
+	var cands: Array[Dictionary] = [
+		{"pos": Vector3(-hx, y_height, lerpf(z_top, z_bot, 0.20)), "yaw": PI * 0.5},
+		{"pos": Vector3(-hx, y_height, lerpf(z_top, z_bot, 0.50)), "yaw": PI * 0.5},
+		{"pos": Vector3(-hx, y_height, lerpf(z_top, z_bot, 0.80)), "yaw": PI * 0.5},
+		{"pos": Vector3(hx, y_height, lerpf(z_top, z_bot, 0.20)), "yaw": -PI * 0.5},
+		{"pos": Vector3(hx, y_height, lerpf(z_top, z_bot, 0.50)), "yaw": -PI * 0.5},
+		{"pos": Vector3(hx, y_height, lerpf(z_top, z_bot, 0.80)), "yaw": -PI * 0.5},
+		{"pos": Vector3(-hx * 0.55, y_height, hz), "yaw": PI},
+		{"pos": Vector3(hx * 0.55, y_height, hz), "yaw": PI},
+		{"pos": Vector3(0.0, y_height, hz), "yaw": PI}
+	]
+	if not has_partition:
+		cands.append({"pos": Vector3(-hx * 0.55, y_height, -hz), "yaw": 0.0})
+		cands.append({"pos": Vector3(hx * 0.55, y_height, -hz), "yaw": 0.0})
+
+	var picked: Array[Dictionary] = []
+	var chosen_pos: Array[Vector3] = []
+	for _k in range(count):
+		var best_idx := 0
+		var best_score := -999.0
+		for i in range(cands.size()):
+			var sc := _clearance_score(cands[i]["pos"], chosen_pos)
+			if sc > best_score:
+				best_score = sc
+				best_idx = i
+		picked.append(cands[best_idx])
+		chosen_pos.append(cands[best_idx]["pos"])
+		cands.remove_at(best_idx)
+	return picked
+
+func _pick_clear_floor_spots(count: int) -> Array[Vector3]:
+	var hx := _room_size.x * 0.5 - 0.95
+	var hz := _room_size.y * 0.5 - 0.95
+	var z_top := maxf(-hz, _min_z + 0.75)
+	var cands: Array[Vector3] = [
+		Vector3(-hx * 0.72, 0.72, lerpf(z_top, hz, 0.25)),
+		Vector3(hx * 0.72, 0.72, lerpf(z_top, hz, 0.25)),
+		Vector3(-hx * 0.72, 0.72, lerpf(z_top, hz, 0.75)),
+		Vector3(hx * 0.72, 0.72, lerpf(z_top, hz, 0.75)),
+		Vector3(0.0, 0.72, lerpf(z_top, hz, 0.55)),
+		Vector3(-hx * 0.35, 0.72, lerpf(z_top, hz, 0.85)),
+		Vector3(hx * 0.35, 0.72, lerpf(z_top, hz, 0.85))
+	]
+	var picked: Array[Vector3] = []
+	for _k in range(count):
+		var best_idx := 0
+		var best_score := -999.0
+		for i in range(cands.size()):
+			var sc := _clearance_score(cands[i], picked)
+			if sc > best_score:
+				best_score = sc
+				best_idx = i
+		picked.append(cands[best_idx])
+		cands.remove_at(best_idx)
+	return picked
+
 # ==============================================================================
 # 1 & 2 & 4: PHYSICAL 3D WALL BREAKER LEVERS + GLOWING FLOOR CONDUITS
 # ==============================================================================
 func _spawn_wall_switches(labels: Array[String], is_sabotage: bool) -> void:
-	var hx := _room_size.x * 0.5 - 0.14
-	var hz := _room_size.y * 0.5 - 0.14
-	var has_partition := (_min_z > -hz + 0.6)
-	var mid_z := lerpf(_min_z, hz, 0.42)
-	var south_z := lerpf(_min_z, hz, 0.72)
-	# Place 3 physical breaker housings strictly inside the playable zone (never behind a glass partition!)
-	var placements := [
-		{"pos": Vector3(-hx, 1.35, mid_z if has_partition else -hz * 0.18), "yaw": PI * 0.5},
-		{"pos": Vector3(hx, 1.35, mid_z if has_partition else -hz * 0.25), "yaw": -PI * 0.5},
-		{"pos": Vector3(hx, 1.35, south_z), "yaw": -PI * 0.5} if has_partition else {"pos": Vector3(-hx * 0.52, 1.35, -hz + 0.04), "yaw": 0.0}
-	]
+	var placements := _pick_clear_wall_spots(3, 1.35)
 	total_steps = 3
 	for i in range(3):
 		var pl: Dictionary = placements[i]
@@ -215,13 +292,12 @@ func _spawn_fetch_and_slot(labels: Array[String]) -> void:
 	var hz := _room_size.y * 0.5
 	total_steps = 3
 
-	# 3-Slot Receiver Rack mounted cleanly right next to the Exit Door (inside playable bounds)
-	var rack_x := clampf(_exit_pos.x + (1.35 if _exit_pos.x < 1.5 else -1.35), -hx + 0.9, hx - 0.9)
-	var exit_on_south := _exit_pos.z > 0.0
-	var rack_z := (hz - 0.42) if exit_on_south else maxf(_min_z + 0.45, -hz + 0.38)
-	var rack_yaw := PI if exit_on_south else 0.0
-	var rack_pos := Vector3(rack_x, 1.05, rack_z)
+	# 3-Slot Receiver Rack mounted cleanly on the clearest open wall spot
+	var rack_spot := _pick_clear_wall_spots(1, 1.05)[0]
+	var rack_pos: Vector3 = rack_spot["pos"]
+	var rack_yaw: float = float(rack_spot["yaw"])
 	var rack_body := _make_world_body(_receiver_id, "POWER RECEIVER RACK (0/3)", "INSERT POWER CELL", rack_pos, Vector3(0.95, 0.72, 0.42), rack_yaw)
+	_obstacles.append({"pos": rack_pos, "half": Vector3(0.65, 0.5, 0.65)})
 	_add_box(rack_body, Vector3(0.92, 0.68, 0.36), Vector3.ZERO, _mat(Color(0.15, 0.17, 0.20), 0.5, 0.4))
 
 	_receiver_slots.clear()
@@ -248,13 +324,8 @@ func _spawn_fetch_and_slot(labels: Array[String]) -> void:
 		_spawn_floor_cable(Vector3(rack_pos.x + sx, 0.03, rack_pos.z + 0.12), Vector3(_exit_pos.x + sx, 0.03, _exit_pos.z + 0.18), cmat)
 		_receiver_cables.append(cmat)
 
-	# 3 Physical Glowing Pick-Up Cells/Reels placed in reachable spots inside playable bounds
-	var safe_z_far := maxf(_min_z + 0.65, -hz * 0.42)
-	var spots := [
-		Vector3(-hx * 0.62, 0.72, hz * 0.35),
-		Vector3(hx * 0.62, 0.72, hz * 0.05),
-		Vector3(-hx * 0.56, 0.72, safe_z_far)
-	]
+	# 3 Physical Glowing Pick-Up Cells/Reels placed in wide-open collision-free floor spots
+	var spots := _pick_clear_floor_spots(3)
 	_pickups.clear()
 	for i in range(3):
 		var pid := "wtask_cell_%d" % i
@@ -295,11 +366,7 @@ func _spawn_hydraulic_valves(labels: Array[String]) -> void:
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dome)
 
-	var placements := [
-		{"pos": Vector3(-hx, 1.28, -hz * 0.15), "yaw": PI * 0.5},
-		{"pos": Vector3(hx, 1.28, -hz * 0.15), "yaw": -PI * 0.5},
-		{"pos": Vector3(-hx * 0.55, 1.28, hz - 0.04), "yaw": PI}
-	]
+	var placements := _pick_clear_wall_spots(3, 1.28)
 	for i in range(3):
 		var pl: Dictionary = placements[i]
 		var vid := "wtask_valve_%d" % i
@@ -573,7 +640,6 @@ func handle_interaction(interaction_id: String) -> bool:
 func _finish_task() -> void:
 	is_done = true
 	_disable_scanner()
-	open_exit_door(false)
 	task_completed.emit()
 
 func open_exit_door(immediate: bool = false) -> void:
@@ -614,6 +680,23 @@ func get_next_target_id() -> String:
 		if not bool(n["done"]):
 			return str(n["id"])
 	return ""
+
+func get_simple_objective() -> String:
+	if is_done:
+		return "DOOR OPEN! Follow the green light to escape."
+	match archetype:
+		Archetype.PRESSURE_OVERRIDE:
+			return "Crank the 3 spinning Wall Valves in 45s (%d/3 done)." % completed_steps
+		Archetype.STEALTH_SABOTAGE:
+			return "Dodge the red CCTV beam and cut 3 Wall Camera Boxes (%d/3 done)." % completed_steps
+		Archetype.LASER_BREAKERS:
+			return "Avoid the red laser and flip 3 Wall Breakers (%d/3 done)." % completed_steps
+		Archetype.FETCH_AND_SLOT:
+			if _carrying_idx != -1:
+				return "Carry your glowing Power Cell to the Receiver Rack (%d/3 done)." % completed_steps
+			return "Pick up glowing Power Cells and plug into the Receiver Rack (%d/3 done)." % completed_steps
+		_:
+			return "Pull the 3 glowing Wall Levers in order (%d/3 done)." % completed_steps
 
 func get_guidance_hint() -> String:
 	if is_done:

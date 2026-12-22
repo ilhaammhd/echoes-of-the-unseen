@@ -198,14 +198,34 @@ func _process(delta: float) -> void:
 			_update_coach_tip()
 	if not _transition_busy and _active_modal == null and state != null and state.ending.is_empty():
 		_dist_accum += delta
-		if _dist_accum >= 0.25 and is_instance_valid(world) and is_instance_valid(player):
+		if _dist_accum >= 0.12 and is_instance_valid(world) and is_instance_valid(player):
 			_dist_accum = 0.0
 			var tinfo := world.get_objective_target_info()
 			var tname := str(tinfo.get("name", ""))
 			if not tname.is_empty():
-				var dist := player.global_position.distance_to(tinfo.get("pos", Vector3.ZERO))
-				var mission := "Smuggle the 5 paper files out before ECHO seals the facility." if _is_mara else CASE_MISSION
-				hud.set_objective("MISSION: %s\nNEXT: %s\n► %.1fm — %s" % [mission, get_current_objective(), dist, tname])
+				var tpos: Vector3 = tinfo.get("pos", Vector3.ZERO)
+				var to_t := Vector3(tpos.x - player.global_position.x, 0.0, tpos.z - player.global_position.z)
+				var dist := to_t.length()
+				var fwd := Vector3(-player.global_transform.basis.z.x, 0.0, -player.global_transform.basis.z.z).normalized()
+				var right := Vector3(player.global_transform.basis.x.x, 0.0, player.global_transform.basis.x.z).normalized()
+				var dir_n := to_t.normalized() if dist > 0.05 else fwd
+				var f_dot := fwd.dot(dir_n)
+				var r_dot := right.dot(dir_n)
+				var is_exit := bool(tinfo.get("is_exit", false))
+				var arrow_txt := ""
+				if f_dot >= 0.78:
+					arrow_txt = "▲  STRAIGHT AHEAD (%.1fm)  •  %s" % [dist, tname]
+				elif f_dot <= -0.55:
+					arrow_txt = "▼  TURN AROUND (%.1fm)  •  %s" % [dist, tname]
+				elif r_dot < 0.0:
+					arrow_txt = "◀  TURN LEFT (%.1fm)  •  %s" % [dist, tname]
+				else:
+					arrow_txt = "%s  •  (%.1fm)  TURN RIGHT  ▶" % [tname, dist]
+				if is_exit:
+					arrow_txt = "✓ EXIT OPEN  |  " + arrow_txt
+				hud.set_compass(arrow_txt, is_exit)
+			else:
+				hud.clear_compass()
 		_director_timer -= delta
 		if _director_timer <= 0.0:
 			_director_timer = DIRECTOR_TICK_SEC
@@ -267,12 +287,15 @@ func _play_discovery(lines: Array, evidence_id: String) -> void:
 	hud.show_coach_tip("Tape recovered · %s · Replay in Case File" % tape["title"], false)
 
 func get_current_objective() -> String:
+	var pid := str(_chapter_def.get("puzzle_id", ""))
 	for pair in _chapter_def.get("objectives", []):
 		var flag := str(pair[0])
 		var text := str(pair[1])
 		if flag.is_empty() or not state.has_flag(flag):
+			if flag == pid + "_solved" and is_instance_valid(world) and is_instance_valid(world.world_task):
+				return world.world_task.get_simple_objective()
 			return text
-	return "Proceed to the exit."
+	return "Walk through the open Exit Door!"
 
 func _refresh_hud() -> void:
 	var tag := " [REPLAY]" if _noncanonical_replay else ""
@@ -287,15 +310,18 @@ func _refresh_hud() -> void:
 			next_flag = fl
 	var step_num := mini(done_steps + 1, maxi(objs.size(), 1))
 	if _is_mara:
-		hud.set_status("MARA'S NIGHT (2009)  |  ECHO %02d/05 — %s  |  FILES %d/5" % [
+		hud.set_status("MARA'S NIGHT  |  ECHO %02d/05 — %s  |  FILES %d/5" % [
 			state.chapter, str(_chapter_def.get("title", "")).to_upper(), state.evidence.size()
 		])
-		hud.set_objective("MISSION: Smuggle the 5 paper files out before ECHO seals the facility.\nNEXT: " + get_current_objective())
 	else:
-		hud.set_status("ACT %d — %s  |  ECHO %02d/12%s  |  RECORDINGS %d/5" % [
-			int(_chapter_def.get("act", 1)), str(_chapter_def.get("act_title", "THE LAST WITNESS")), state.chapter, tag, state.fragment_count()
+		hud.set_status("ECHO %02d/12 — %s%s  |  TAPES %d/5" % [
+			state.chapter, str(_chapter_def.get("title", "")).to_upper(), tag, state.fragment_count()
 		])
-		hud.set_objective("CASE: " + CASE_MISSION + "\nNEXT: " + get_current_objective())
+	hud.set_objective("STEP %d/%d:  %s" % [step_num, maxi(objs.size(), 1), get_current_objective()])
+	var exits: Array = _chapter_def.get("exit_flags", [])
+	if state.has_all(exits) and is_instance_valid(world) and is_instance_valid(world.world_task):
+		world.world_task.open_exit_door(false)
+		next_flag = ""
 	_update_objective_beacon(next_flag)
 
 func _update_objective_beacon(next_flag: String) -> void:
