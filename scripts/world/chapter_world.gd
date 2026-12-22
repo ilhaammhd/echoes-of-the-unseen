@@ -24,6 +24,10 @@ var _beacon_time: float = 0.0
 var _beacon_target_id: String = ""
 var _beacon_target_pos: Vector3 = Vector3.ZERO
 var _beacon_target_name: String = ""
+var _exit_body: StaticBody3D = null
+var world_task: WorldTaskController = null
+var _room_size_vec := Vector2(8.0, 8.0)
+var _room_height_val: float = 3.0
 
 func _ready() -> void:
 	name = "ChapterWorld"
@@ -52,6 +56,8 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	var sx := float(sz_arr[0])
 	var sz := float(sz_arr[1])
 	var h := float(rm.get("height", 3.2))
+	_room_size_vec = Vector2(sx, sz)
+	_room_height_val = h
 
 	var mat_wall := _textured_mat(str(rm.get("wall", "concrete")), _col(rm.get("wall_tint", [0.8, 0.8, 0.85])), 0.85, Vector3(maxf(2.0, sx * 0.35), maxf(1.2, h * 0.45), 1.0))
 	var mat_floor := _textured_mat(str(rm.get("floor", "floor_tile")), _col(rm.get("floor_tint", [0.75, 0.75, 0.78])), 0.78, Vector3(maxf(2.0, sx * 0.4), maxf(2.0, sz * 0.4), 1.0))
@@ -128,6 +134,8 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	for it in ch.get("interactables", []):
 		var body := _make_interactable(_chapter_root, it)
 		_interactables[str(it["id"])] = body
+		if str(it.get("kind", "")) == "exit":
+			_exit_body = body
 		if it["id"] == "mirror":
 			var reflection := preload("res://scripts/world/live_mirror.gd").new()
 			reflection.position.z = 0.037
@@ -225,6 +233,8 @@ func clear_world() -> void:
 	_phone_ringing = false
 	_phone_audio = null
 	_beacon_node = null
+	_exit_body = null
+	world_task = null
 	_cosmetic_nodes.clear()
 	_double_node = null
 	_double_waypoints.clear()
@@ -234,6 +244,14 @@ func clear_world() -> void:
 	if is_instance_valid(_chapter_root):
 		_chapter_root.queue_free()
 		_chapter_root = null
+
+func setup_world_task(puzzle_id: String, variant: Dictionary, already_solved: bool, player_node: Node3D) -> WorldTaskController:
+	if is_instance_valid(world_task):
+		world_task.queue_free()
+	world_task = WorldTaskController.new()
+	world_task.setup(_chapter_root, _interactables, _room_size_vec, _room_height_val, _exit_body, puzzle_id, variant, already_solved)
+	world_task.set_player(player_node)
+	return world_task
 
 ## Highlights the current objective interactable with a subtle pulsing 3D beacon so players never feel lost.
 func set_objective_target(interaction_id: String) -> void:

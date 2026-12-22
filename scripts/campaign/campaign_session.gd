@@ -143,6 +143,10 @@ func _load_current_chapter(with_fade: bool) -> void:
 		var sp: Array = _chapter_def.get("spawn", [0.0, 3.0])
 		_spawn_pos = Vector3(float(sp[0]), 0.1, float(sp[1]))
 		player.reset_view(_spawn_pos, deg_to_rad(float(_chapter_def.get("spawn_yaw", 0.0))))
+		var wt := world.setup_world_task(pid, _puzzle_variant, state.has_flag(pid + "_solved"), player)
+		wt.step_progressed.connect(_on_world_task_progress)
+		wt.task_completed.connect(func() -> void: _complete_story_task(pid))
+		wt.stealth_alert_triggered.connect(_on_stealth_alert)
 		if state.has_flag("phone_answered") or state.has_flag("intercom_checked"):
 			world.set_phone_ringing(false)
 		if is_instance_valid(MusicDirector):
@@ -306,7 +310,10 @@ func _update_objective_beacon(next_flag: String) -> void:
 	else:
 		var pid := str(_chapter_def.get("puzzle_id", ""))
 		if next_flag == pid + "_solved" or next_flag in _chapter_def.get("puzzle_reward", {}).get("sets", []):
-			target_id = str(_chapter_def.get("puzzle_station", ""))
+			if is_instance_valid(world.world_task) and not world.world_task.is_done:
+				target_id = world.world_task.get_next_target_id()
+			if target_id.is_empty():
+				target_id = str(_chapter_def.get("puzzle_station", ""))
 		else:
 			for it in _chapter_def.get("interactables", []):
 				for st in it.get("stages", []):
@@ -344,6 +351,9 @@ func _find_interactable(interaction_id: String) -> Dictionary:
 
 func _on_interaction_requested(interaction_id: String) -> void:
 	if _transition_busy or _active_modal != null or not state.ending.is_empty():
+		return
+	if is_instance_valid(world) and is_instance_valid(world.world_task) and world.world_task.handle_interaction(interaction_id):
+		_refresh_hud()
 		return
 	var it := _find_interactable(interaction_id)
 	if it.is_empty():
@@ -425,16 +435,29 @@ func _collect_puzzle_clues() -> Array[String]:
 		out.append(str(item.get("text", "")) if typeof(item) == TYPE_DICTIONARY else str(item))
 	return out
 
+func _on_world_task_progress(_done: int, _total: int, msg: String) -> void:
+	hud.show_coach_tip(msg, false)
+	_refresh_hud()
+
+func _on_stealth_alert(msg: String) -> void:
+	world.trigger_discovery_pulse(true)
+	hud.show_coach_tip(msg, false)
+	hud.show_dialogue("ECHO", "Intruder detected in security scan. Stay out of the red beam.")
+
 func _open_puzzle() -> void:
 	var pid := str(_chapter_def["puzzle_id"])
 	if state.has_flag(pid + "_solved"):
-		hud.show_dialogue("THOUGHT", "Task already completed.")
+		hud.show_dialogue("THOUGHT", "Mechanism already bypassed — the exit door is open.")
 		return
-	var modal := TaskModal.new()
-	modal.setup(_puzzle_variant, _collect_puzzle_clues())
-	modal.closed.connect(_close_modal)
-	modal.completed.connect(func() -> void: _complete_story_task(pid))
-	_show_modal(modal)
+	# Diegetic in-world 3D gameplay: NO 2D question popups or green bars!
+	# Guide the player directly to the live 3D wall levers / power cells / camera junction boxes in the room.
+	if is_instance_valid(world) and is_instance_valid(world.world_task):
+		AudioEngine.play_sfx("ui_click", -3.0)
+		world.trigger_discovery_pulse(false)
+		var hint := world.world_task.get_guidance_hint()
+		hud.show_coach_tip(hint, false)
+		hud.show_dialogue("THOUGHT", hint)
+		_refresh_hud()
 
 func _complete_story_task(pid: String) -> void:
 	AudioEngine.play_sfx("vote_chime", -2.0)
