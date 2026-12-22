@@ -578,6 +578,11 @@ func _on_settings_changed(_category: String) -> void:
 	apply_accessibility()
 
 func apply_accessibility() -> void:
+	var touch := SettingsManager.should_show_touch_controls()
+	for control in [rewind_btn, replay_btn, next_line_btn]:
+		control.custom_minimum_size = Vector2(112, 54) if touch else Vector2(88, 38)
+		control.add_theme_font_size_override("font_size", 16 if touch else 12)
+	objective_label.add_theme_font_size_override("font_size", 17 if touch else 13)
 	var hi := bool(SettingsManager.get_setting("high_contrast_ui", false))
 	message_label.add_theme_font_size_override("font_size", int(SettingsManager.get_setting("subtitle_size", 22)))
 	subtitle_panel.add_theme_stylebox_override("panel", UITheme.make_panel_style(hi, UITheme.COL_BORDER, true))

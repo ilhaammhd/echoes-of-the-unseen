@@ -450,7 +450,8 @@ func _open_campaign_menu() -> void:
 
 	var endings := CampaignSave.unlocked_endings()
 	var info := Label.new()
-	info.text = "Recover five witness recordings before ECHO resets the facility. Each Echo is one part of a five-act investigation. Inspect objects with E and open your Case File with Tab whenever you lose the thread. Endings found: %d/7." % endings.size()
+	var controls := "Walk with your left thumb. Swipe on the right to look, or tap a nearby clue on that side to inspect it. Tap Case File to replay a witness." if SettingsManager.should_show_touch_controls() else "Inspect objects with E. Press Tab to replay a witness in your Case File."
+	info.text = "Recover five witness recordings before ECHO resets the facility. %s Endings found: %d/7." % [controls, endings.size()]
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", UITheme.COL_MUTED)

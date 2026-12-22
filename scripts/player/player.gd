@@ -16,6 +16,11 @@ var controls_locked: bool = false
 var _touch_move := Vector2.ZERO
 var _focused_body: Node = null
 var _focused_id: String = ""
+var _pending_tap := Vector2.INF
+
+func queue_inspect_tap(screen_position: Vector2) -> void:
+	if not controls_locked:
+		_pending_tap = screen_position
 var _stride_accum: float = 0.0
 var _bob_phase: float = 0.0
 
@@ -83,6 +88,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		trigger_interact()
 
 func _physics_process(delta: float) -> void:
+	if _pending_tap != Vector2.INF:
+		var tap := _pending_tap
+		_pending_tap = Vector2.INF
+		if not controls_locked:
+			var origin := camera.project_ray_origin(tap)
+			var end := origin + camera.project_ray_normal(tap) * ray.target_position.length()
+			var query := PhysicsRayQueryParameters3D.create(origin, end, ray.collision_mask, [get_rid()])
+			var hit := get_world_3d().direct_space_state.intersect_ray(query)
+			var object := hit.get("collider") as Node
+			if object and object.has_meta("interaction_id"):
+				SettingsManager.trigger_haptic(22)
+				interaction_requested.emit(str(object.get_meta("interaction_id")))
 	if controls_locked:
 		velocity.x = 0.0
 		velocity.z = 0.0

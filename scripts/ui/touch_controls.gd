@@ -7,6 +7,7 @@ extends Control
 
 signal move_vector_changed(vec: Vector2)
 signal look_dragged(delta: Vector2)
+signal world_tapped(position: Vector2)
 signal interact_pressed
 signal pause_pressed
 signal multiplayer_drawer_pressed
@@ -24,6 +25,9 @@ var _joy_center := Vector2(140, 560)
 var _joy_knob := Vector2(140, 560)
 var _joy_touch_idx: int = -1
 var _look_touch_idx: int = -1
+var _tap_start := Vector2.ZERO
+var _tap_time := 0
+var _drag_distance := 0.0
 var _mouse_joy_active: bool = false
 var _mouse_look_active: bool = false
 
@@ -162,6 +166,9 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif st.position.x > half_x and _look_touch_idx == -1:
 				_look_touch_idx = st.index
+				_tap_start = st.position
+				_tap_time = Time.get_ticks_msec()
+				_drag_distance = 0.0
 				get_viewport().set_input_as_handled()
 		else:
 			if st.index == _joy_touch_idx:
@@ -169,6 +176,8 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif st.index == _look_touch_idx:
 				_look_touch_idx = -1
+				if not st.canceled and _drag_distance < 18.0 and st.position.distance_to(_tap_start) < 18.0 and Time.get_ticks_msec() - _tap_time < 400 and not _is_point_on_button(st.position):
+					world_tapped.emit(st.position)
 				get_viewport().set_input_as_handled()
 
 	elif event is InputEventScreenDrag:
@@ -177,6 +186,7 @@ func _input(event: InputEvent) -> void:
 			_update_knob(sd.position)
 			get_viewport().set_input_as_handled()
 		elif sd.index == _look_touch_idx:
+			_drag_distance += sd.relative.length()
 			look_dragged.emit(sd.relative)
 			get_viewport().set_input_as_handled()
 

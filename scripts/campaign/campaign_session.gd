@@ -53,6 +53,7 @@ func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> vo
 	player = PLAYER_SCENE.instantiate()
 	add_child(player)
 	player.interaction_requested.connect(_on_interaction_requested)
+	hud.touch_controls.world_tapped.connect(player.queue_inspect_tap)
 	player.focus_changed.connect(func(id: String, verb: String) -> void: hud.update_prompt(id, verb))
 
 	if replay_chapter > 0:
@@ -137,7 +138,11 @@ func _load_current_chapter(with_fade: bool) -> void:
 		_hint_step = 0
 		_refresh_hud()
 		_update_coach_tip()
-		_queue_lines(_chapter_def.get("intro", []))
+		if not with_fade and not GameManager.campaign_start_fresh and not state.journal.is_empty():
+			var last_note: Dictionary = state.journal.back()
+			_queue_lines([["LAST CASE NOTE", str(last_note["text"])], ["NEXT", get_current_objective()]])
+		else:
+			_queue_lines(_chapter_def.get("intro", []))
 		_transition_busy = false
 
 	if with_fade:
@@ -165,7 +170,7 @@ func _update_coach_tip() -> void:
 	if _coach_stage == 1:
 		hud.show_coach_tip("STEP 1: Drag the LEFT circle to walk toward the glowing red TELEPHONE" if touch else "STEP 1: Use WASD to walk toward the glowing red TELEPHONE")
 	elif _coach_stage == 2:
-		hud.show_coach_tip("STEP 2: Drag the RIGHT side to aim at the TELEPHONE, then tap ANSWER TELEPHONE" if touch else "STEP 2: Aim at the TELEPHONE and press E to answer")
+		hud.show_coach_tip("Tap the nearby phone on the right, or aim at it and tap ANSWER TELEPHONE." if touch else "STEP 2: Aim at the TELEPHONE and press E to answer")
 	elif _coach_stage == 3:
 		hud.show_coach_tip("STEP 3: Follow the red beacon to the PAPER REGISTER — don't trust the voice yet!")
 	else:
