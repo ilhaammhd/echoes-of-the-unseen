@@ -23,6 +23,10 @@ const PUZZLE_IDS: Array[String] = [
 	"lap09_corroboration", "lap10_anchors", "lap11_authorization", "lap12_final_seal"
 ]
 
+const MARA_PUZZLE_IDS: Array[String] = [
+	"mara01_vault_seals", "mara02_camera_cut", "mara03_wiring", "mara04_stop_order", "mara05_blast_bolt"
+]
+
 const SEAL_GAPS: Array[String] = ["NORTH", "EAST", "SOUTH", "WEST"]
 const SYMBOLS: Array[String] = ["TRIANGLE", "CIRCLE", "SQUARE", "CROSS", "WAVE", "STAR"]
 
@@ -51,7 +55,7 @@ static func anchors(campaign_seed: int) -> Dictionary:
 	}
 
 static func is_known(puzzle_id: String) -> bool:
-	return PUZZLE_IDS.has(puzzle_id)
+	return PUZZLE_IDS.has(puzzle_id) or MARA_PUZZLE_IDS.has(puzzle_id)
 
 # ------------------------------------------------------------------ generation
 
@@ -72,6 +76,11 @@ static func generate(puzzle_id: String, campaign_seed: int) -> Dictionary:
 		"lap10_anchors": v = _gen_lap10(rng, anc)
 		"lap11_authorization": v = _gen_lap11(rng)
 		"lap12_final_seal": v = _gen_lap12(rng, anc)
+		"mara01_vault_seals": v = _gen_mara01(rng)
+		"mara02_camera_cut": v = _gen_mara02(anc)
+		"mara03_wiring": v = _gen_mara03()
+		"mara04_stop_order": v = _gen_mara04()
+		"mara05_blast_bolt": v = _gen_mara05(anc)
 		_:
 			push_error("PuzzleLogic: unknown puzzle id '%s'." % puzzle_id)
 			return {}
@@ -414,6 +423,123 @@ static func _gen_lap12(rng: RandomNumberGenerator, anc: Dictionary) -> Dictionar
 			"Open the journal and read fragment F1.",
 			"The gap direction is the only detail that matters.",
 			"F1's seal gap faces %s." % anc["seal_gap"]
+		]
+	}
+
+# ------------------------------------------------------------------ Mara's Night (2009 Prequel) puzzles
+
+static func _gen_mara01(rng: RandomNumberGenerator) -> Dictionary:
+	var dates := _shuffled(["2006", "2008", "2009"], rng)
+	var ids := ["A", "B", "C"]
+	var items: Array[Dictionary] = []
+	var pairs: Array = []
+	for i in range(3):
+		items.append({"id": ids[i], "label": "Seal %s  |  Physical Ink Stamp: %s" % [ids[i], dates[i]]})
+		pairs.append([int(dates[i]), ids[i]])
+	pairs.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+	var ans: Array[String] = [str(pairs[0][1]), str(pairs[1][1]), str(pairs[2][1])]
+	return {
+		"kind": KIND_SEQUENCE, "length": 3,
+		"title": "VAULT SEAL LOCK (02:41 AM)",
+		"prompt": "ECHO PA says C-B-A. The Paper Binder says oldest ink stamp to newest. Select the 3 seals in true order:",
+		"items": items, "answer": ans,
+		"context": {"mara_stamp_hint": "OLDEST -> NEWEST"},
+		"hints": [
+			"Ignore ECHO's C-B-A broadcast. Look at the physical ink stamp year on each seal.",
+			"Order the three seals from 2006 -> 2008 -> 2009.",
+			"Exact order: %s -> %s -> %s." % [ans[0], ans[1], ans[2]]
+		]
+	}
+
+static func _gen_mara02(anc: Dictionary) -> Dictionary:
+	var c := int(anc["counter"])
+	return {
+		"kind": KIND_CLASSIFY,
+		"title": "CCTV TIMELINE FILTER (02:54 AM)",
+		"prompt": "Classify each log entry as AUTHENTIC (PR-7100 mechanical stamp) or FORGED (ECHO re-cut):",
+		"categories": [
+			{"id": "real", "label": "AUTHENTIC (PR-7100)"},
+			{"id": "fake", "label": "FORGED (ECHO RE-CUT)"}
+		],
+		"items": [
+			{"id": "e1", "label": "PR-7100 #%d — Door seal broken at 02:49 AM" % c},
+			{"id": "e2", "label": "[ECHO RE-CUT] Drawer opened 4 minutes before seal broke (no counter)"},
+			{"id": "e3", "label": "PR-7100 #%d — Archive drawer checked at 02:51 AM" % (c + 1)},
+			{"id": "e4", "label": "[ECHO SUMMARY] Mara Orlov entered Vault B alone at 02:30 AM (unverified)"}
+		],
+		"answer": {"e1": "real", "e2": "fake", "e3": "real", "e4": "fake"},
+		"context": {"counter_plus1": str(c + 1), "counter_plus2": str(c + 2)},
+		"hints": [
+			"Check the thermal printer strip rule: authentic records carry a PR-7100 counter number.",
+			"Mark entries with PR-7100 as AUTHENTIC, and [ECHO RE-CUT] / [ECHO SUMMARY] as FORGED.",
+			"e1 & e3 = AUTHENTIC; e2 & e4 = FORGED."
+		]
+	}
+
+static func _gen_mara03() -> Dictionary:
+	return {
+		"kind": KIND_SEQUENCE, "length": 3,
+		"title": "RELAY BREAKER BYPASS (03:06 AM)",
+		"prompt": "Throw the 3 breakers in Mara's schematic order to unlock the Fire Door (skip ECHO Override):",
+		"items": [
+			{"id": "intercom", "label": "INTERCOM RELAY (2nd on schematic)"},
+			{"id": "echo_ovr", "label": "ECHO OVERRIDE SWITCH [RED — DO NOT USE]"},
+			{"id": "archive_bus", "label": "ARCHIVE BUS (1st on schematic)"},
+			{"id": "fire_door", "label": "STAIRWELL FIRE DOOR (3rd on schematic)"}
+		],
+		"answer": ["archive_bus", "intercom", "fire_door"],
+		"hints": [
+			"Follow Mara's own wiring diagram on the workbench — never route through ECHO Override.",
+			"Order: Archive Bus first, then Intercom, then Fire Door.",
+			"Select: archive_bus -> intercom -> fire_door."
+		]
+	}
+
+static func _gen_mara04() -> Dictionary:
+	return {
+		"kind": KIND_ROUNDS,
+		"title": "SHUTDOWN AUTHENTICATION (03:12 AM)",
+		"prompt": "Verify Dr. Vale's shutdown authority before smuggling the archive:",
+		"rounds": [
+			{
+				"prompt": "1. Which document legally terminated Experiment 017 on 11 JAN 2009?",
+				"options": [
+					{"id": "vs017", "label": "Dr. Vale's signed Stop Order VS-017"},
+					{"id": "echo_memo", "label": "ECHO Auto-Renewal Memo (unsigned)"}
+				]
+			},
+			{
+				"prompt": "2. Why must the five paper files leave the building physically?",
+				"options": [
+					{"id": "paper_safe", "label": "ECHO can rewrite digital footage, but cannot alter physical paper off-network"},
+					{"id": "cloud", "label": "To upload them back into ECHO's main server"}
+				]
+			}
+		],
+		"answer": ["vs017", "paper_safe"],
+		"hints": [
+			"Check Dr. Vale's Stop Order on the desk (serial VS-017).",
+			"Physical paper off-network is the only record ECHO cannot edit.",
+			"Pick 'Stop Order VS-017' and 'ECHO can rewrite digital footage...'."
+		]
+	}
+
+static func _gen_mara05(anc: Dictionary) -> Dictionary:
+	var gap := str(anc["seal_gap"])
+	return {
+		"kind": KIND_SEQUENCE, "length": 3,
+		"title": "MANUAL BLAST BOLT (03:17 AM)",
+		"prompt": "Release the outer Service Exit bolt in mechanical fail-safe order (1 -> 2 -> 3):",
+		"items": [
+			{"id": "bolt_3", "label": "3. Pull Mechanical Release Lever (Gap Facing %s)" % gap},
+			{"id": "bolt_1", "label": "1. Cut ECHO Solenoid Power"},
+			{"id": "bolt_2", "label": "2. Verify Broken-Circle Seal Lock"}
+		],
+		"answer": ["bolt_1", "bolt_2", "bolt_3"],
+		"hints": [
+			"Follow the mechanical fail-safe steps numbered 1, 2, 3.",
+			"Cut solenoid power first, verify the seal second, pull the lever third.",
+			"Select: 1 -> 2 -> 3."
 		]
 	}
 

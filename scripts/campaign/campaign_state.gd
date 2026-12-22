@@ -73,6 +73,8 @@ func add_evidence(evidence_id: String, context: Dictionary) -> bool:
 		return false
 	var lib := ChapterLibrary.evidence_library()
 	if not lib.has(evidence_id):
+		lib = MaraLibrary.evidence_library()
+	if not lib.has(evidence_id):
 		push_error("CampaignState: unknown evidence id '%s'." % evidence_id)
 		return false
 	var src: Dictionary = lib[evidence_id]
@@ -176,6 +178,7 @@ static func from_dict(raw: Variant) -> CampaignState:
 			s.trust[k] = clampi(int(tv), -50, 50) if _num(tv) else 0
 
 	var lib := ChapterLibrary.evidence_library()
+	lib.merge(MaraLibrary.evidence_library(), true)
 	var seen: Dictionary = {}
 	var raw_ev: Variant = r.get("evidence", [])
 	if typeof(raw_ev) == TYPE_ARRAY:
@@ -239,6 +242,6 @@ static func from_dict(raw: Variant) -> CampaignState:
 
 	s.final_choice = _str(r.get("final_choice"), 32)
 	var end_id := _str(r.get("ending"), 32)
-	s.ending = end_id if ChapterLibrary.ENDING_IDS.has(end_id) else ""
+	s.ending = end_id if (ChapterLibrary.ENDING_IDS.has(end_id) or MaraLibrary.ENDING_IDS.has(end_id)) else ""
 	s.playtime = maxf(0.0, float(r["playtime"])) if _num(r.get("playtime")) else 0.0
 	return s

@@ -38,10 +38,18 @@ var _director_timer: float = DIRECTOR_TICK_SEC
 var _active_modal: Control = null
 var _transition_busy: bool = false
 var _noncanonical_replay: bool = false
+var _is_mara: bool = false
+var _save_slot: String = "main"
 var _coach_stage: int = 0
 var _spawn_pos: Vector3 = Vector3.ZERO
 var _hint_step: int = 0
 var _contradiction_shown: bool = false
+
+func _chapter_list() -> Array:
+	return MaraLibrary.chapters() if _is_mara else ChapterLibrary.chapters()
+
+func _chapter_for(idx: int) -> Dictionary:
+	return MaraLibrary.get_chapter(idx) if _is_mara else ChapterLibrary.get_chapter(idx)
 
 func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> void:
 	name = "CampaignSession"
@@ -49,6 +57,8 @@ func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> vo
 	world = p_world
 	hud = p_hud
 	_noncanonical_replay = replay_chapter > 0
+	_is_mara = is_instance_valid(GameManager) and GameManager.campaign_slot == "mara"
+	_save_slot = "mara" if _is_mara else "main"
 
 	player = PLAYER_SCENE.instantiate()
 	add_child(player)
@@ -58,21 +68,22 @@ func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> vo
 
 	if replay_chapter > 0:
 		state = CampaignState.create(_resolve_seed())
-		state.chapter = clampi(replay_chapter, 1, ChapterLibrary.chapters().size())
+		state.chapter = clampi(replay_chapter, 1, _chapter_list().size())
 		# Pre-populate prior fragments so later chapters (e.g. Lap 10/11/12) are solvable in replay
-		for i in range(1, state.chapter):
-			if i == 1: state.add_evidence("F1", _base_context(state.campaign_seed))
-			elif i == 3: state.add_evidence("F2", _base_context(state.campaign_seed))
-			elif i == 4: state.add_evidence("F3", _base_context(state.campaign_seed))
-			elif i == 7: state.add_evidence("F4", _base_context(state.campaign_seed))
-			elif i == 9: state.add_evidence("F5", _base_context(state.campaign_seed))
-	elif not GameManager.campaign_start_fresh and CampaignSave.has_run():
-		state = CampaignSave.load_run()
+		if not _is_mara:
+			for i in range(1, state.chapter):
+				if i == 1: state.add_evidence("F1", _base_context(state.campaign_seed))
+				elif i == 3: state.add_evidence("F2", _base_context(state.campaign_seed))
+				elif i == 4: state.add_evidence("F3", _base_context(state.campaign_seed))
+				elif i == 7: state.add_evidence("F4", _base_context(state.campaign_seed))
+				elif i == 9: state.add_evidence("F5", _base_context(state.campaign_seed))
+	elif not GameManager.campaign_start_fresh and CampaignSave.has_run(_save_slot):
+		state = CampaignSave.load_run(_save_slot)
 		if state == null:
 			state = CampaignState.create(_resolve_seed())
 	else:
 		state = CampaignState.create(_resolve_seed())
-		CampaignSave.save_run(state)
+		CampaignSave.save_run(state, _save_slot)
 
 	director = CampaignDirector.new()
 	director.setup(ContentLoader.load_events(), state)
@@ -118,7 +129,7 @@ func _build_chapter_context(ch: Dictionary, variant: Dictionary) -> Dictionary:
 	return ctx
 
 func _load_current_chapter(with_fade: bool) -> void:
-	_chapter_def = ChapterLibrary.get_chapter(state.chapter)
+	_chapter_def = _chapter_for(state.chapter)
 	if _chapter_def.is_empty():
 		return
 	var pid := str(_chapter_def["puzzle_id"])
@@ -130,14 +141,20 @@ func _load_current_chapter(with_fade: bool) -> void:
 		var sp: Array = _chapter_def.get("spawn", [0.0, 3.0])
 		_spawn_pos = Vector3(float(sp[0]), 0.1, float(sp[1]))
 		player.reset_view(_spawn_pos, deg_to_rad(float(_chapter_def.get("spawn_yaw", 0.0))))
-		if state.has_flag("phone_answered"):
+		if state.has_flag("phone_answered") or state.has_flag("intercom_checked"):
 			world.set_phone_ringing(false)
 		if is_instance_valid(MusicDirector):
 			MusicDirector.set_chapter_mood(state.chapter)
-		_coach_stage = 1 if (state.chapter == 1 and not state.has_flag("phone_answered")) else 0
+		if _is_mara:
+			_coach_stage = 0
+		else:
+			_coach_stage = 1 if (state.chapter == 1 and not state.has_flag("phone_answered")) else 0
 		_hint_step = 0
 		_refresh_hud()
-		_update_coach_tip()
+		if _is_mara and state.chapter == 1 and not state.has_flag("intercom_checked"):
+			hud.show_coach_tip("02:41 AM — Follow the red beacon to Dr. Vale's WALL INTERCOM, then grab the Paper Binder.")
+		else:
+			_update_coach_tip()
 		if not with_fade and not GameManager.campaign_start_fresh and not state.journal.is_empty():
 			var last_note: Dictionary = state.journal.back()
 			_queue_lines([["LAST CASE NOTE", str(last_note["text"])], ["NEXT", get_current_objective()]])
@@ -238,10 +255,16 @@ func _refresh_hud() -> void:
 		elif next_flag.is_empty():
 			next_flag = fl
 	var step_num := mini(done_steps + 1, maxi(objs.size(), 1))
-	hud.set_status("ACT %d — %s  |  ECHO %02d/12%s  |  RECORDINGS %d/5" % [
-		int(_chapter_def.get("act", 1)), str(_chapter_def.get("act_title", "THE LAST WITNESS")), state.chapter, tag, state.fragment_count()
-	])
-	hud.set_objective("CASE: " + CASE_MISSION + "\nNEXT: " + get_current_objective())
+	if _is_mara:
+		hud.set_status("MARA'S NIGHT (2009)  |  ECHO %02d/05 — %s  |  FILES %d/5" % [
+			state.chapter, str(_chapter_def.get("title", "")).to_upper(), state.evidence.size()
+		])
+		hud.set_objective("MISSION: Smuggle the 5 paper files out before ECHO seals the facility.\nNEXT: " + get_current_objective())
+	else:
+		hud.set_status("ACT %d — %s  |  ECHO %02d/12%s  |  RECORDINGS %d/5" % [
+			int(_chapter_def.get("act", 1)), str(_chapter_def.get("act_title", "THE LAST WITNESS")), state.chapter, tag, state.fragment_count()
+		])
+		hud.set_objective("CASE: " + CASE_MISSION + "\nNEXT: " + get_current_objective())
 	_update_objective_beacon(next_flag)
 
 func _update_objective_beacon(next_flag: String) -> void:
@@ -265,7 +288,7 @@ func _update_objective_beacon(next_flag: String) -> void:
 						break
 				if not target_id.is_empty():
 					break
-				if (str(it.get("kind", "")) == "choice" and next_flag.ends_with("_made")) or (str(it.get("kind", "")) == "final_choice" and next_flag == "ending_choice_saved"):
+				if (str(it.get("kind", "")) == "choice" and next_flag.ends_with("_made")) or (str(it.get("kind", "")) == "final_choice" and next_flag in ["ending_choice_saved", "mara_final_decision_made"]):
 					target_id = str(it["id"])
 					break
 	world.set_objective_target(target_id)
@@ -282,7 +305,7 @@ func save_before_exit() -> void:
 
 func _persist() -> void:
 	if not _noncanonical_replay and state != null and state.ending.is_empty():
-		CampaignSave.save_run(state)
+		CampaignSave.save_run(state, _save_slot)
 
 # ------------------------------------------------------------------ interactions
 
@@ -447,9 +470,11 @@ func _open_final_choice() -> void:
 	modal.option_chosen.connect(func(oid: String) -> void:
 		state.final_choice = oid
 		state.set_flag("ending_choice_saved", true)
+		if _is_mara:
+			state.set_flag("mara_final_decision_made", true)
 		state.add_journal("Final decision committed: " + oid.to_upper())
 		_close_modal()
-		hud.show_dialogue("ECHO", "Decision recorded. Walk to the last door.")
+		hud.show_dialogue("MARA" if _is_mara else "ECHO", "Decision locked. Step through the Service Exit." if _is_mara else "Decision recorded. Walk to the last door.")
 		_refresh_hud()
 		_persist()
 	)
@@ -462,14 +487,15 @@ func _handle_exit(it: Dictionary) -> void:
 		hud.show_dialogue("THOUGHT", str(it.get("locked", "The exit is still sealed.")).format(_context))
 		return
 	AudioEngine.play_sfx("door_creak", -2.0)
-	if state.chapter >= ChapterLibrary.chapters().size():
+	if state.chapter >= _chapter_list().size():
 		_resolve_ending()
 	else:
 		var finished_lap := state.chapter
 		state.chapter += 1
 		_persist()
 		AudioEngine.play_sfx("loop_warp", -4.0)
-		if DisplayServer.get_name() != "headless" and LAP_CLIFFHANGERS.has(finished_lap):
+		var cliffs: Dictionary = MaraLibrary.CLIFFHANGERS if _is_mara else LAP_CLIFFHANGERS
+		if DisplayServer.get_name() != "headless" and cliffs.has(finished_lap):
 			_show_lap_cliffhanger(finished_lap)
 		else:
 			_load_current_chapter(true)
@@ -529,7 +555,9 @@ func _show_contradiction_card() -> void:
 	_show_modal(card)
 
 func _show_lap_cliffhanger(finished_lap: int) -> void:
-	var info: Array = LAP_CLIFFHANGERS.get(finished_lap, ["ECHO SOLVED", "Clue recorded.", "Continue deeper into the facility."])
+	var cliffs: Dictionary = MaraLibrary.CLIFFHANGERS if _is_mara else LAP_CLIFFHANGERS
+	var total_echoes := _chapter_list().size()
+	var info: Array = cliffs.get(finished_lap, ["ECHO SOLVED", "Clue recorded.", "Continue deeper into the facility."])
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(720, 340)
 	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT_HI, true))
@@ -538,7 +566,7 @@ func _show_lap_cliffhanger(finished_lap: int) -> void:
 	card.add_child(vb)
 
 	var badge := Label.new()
-	badge.text = "CASE UPDATE  •  ECHO %02d OF 12 COMPLETE" % finished_lap
+	badge.text = ("MARA'S NIGHT (2009)  •  ECHO %02d OF %02d COMPLETE" if _is_mara else "CASE UPDATE  •  ECHO %02d OF %02d COMPLETE") % [finished_lap, total_echoes]
 	badge.add_theme_font_size_override("font_size", 12)
 	badge.add_theme_color_override("font_color", UITheme.COL_OK)
 	vb.add_child(badge)
@@ -577,13 +605,29 @@ func _show_lap_cliffhanger(finished_lap: int) -> void:
 	_show_modal(card)
 
 func _resolve_ending() -> void:
+	if _is_mara:
+		var m_end := state.final_choice if MaraLibrary.ENDING_IDS.has(state.final_choice) else "mara_paper_copy"
+		state.ending = m_end
+		if not _noncanonical_replay:
+			CampaignSave.unlock_ending(m_end, "mara")
+		var medef: Dictionary = MaraLibrary.endings().get(m_end, {})
+		var unlocked_cnt := CampaignSave.unlocked_endings("mara").size()
+		var m_summary := "%s\n\nFiles Smuggled: %d / 5  |  Prequel Endings Unlocked: %d / 3" % [
+			str(medef.get("summary", "")), state.evidence.size(), unlocked_cnt
+		]
+		set_controls_locked(true)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if is_instance_valid(MusicDirector):
+			MusicDirector.on_ending_reached()
+		hud.show_campaign_ending(m_end, str(medef.get("title", "MARA'S NIGHT ENDING")), m_summary)
+		return
 	var choice_id := state.final_choice if not state.final_choice.is_empty() else "leave"
 	var ending_id := EndingResolver.resolve(state, choice_id)
 	if ending_id.is_empty():
 		ending_id = "ending_escape"
 	state.ending = ending_id
 	if not _noncanonical_replay:
-		CampaignSave.unlock_ending(ending_id)
+		CampaignSave.unlock_ending(ending_id, "main")
 	var edef: Dictionary = ChapterLibrary.endings().get(ending_id, {})
 	var full_summary := "%s\n\n%s" % [str(edef.get("summary", "")), EndingResolver.recap(state, ending_id)]
 	set_controls_locked(true)

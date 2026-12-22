@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_trust_experiment_multiplayer_rules()
 	_test_voice_manager_offline_clips()
 	_test_music_director_soundtrack()
+	_test_maras_night_prequel()
 	await _test_intro_cinematic_scene()
 	await _test_live_lap01_to_lap02_session()
 
@@ -263,3 +264,29 @@ func _test_music_director_soundtrack() -> void:
 	_assert(MusicDirector.is_ducked, "MusicDirector activates smooth voice ducking during spoken dialogue")
 	MusicDirector.set_voice_ducking(false)
 	MusicDirector.set_mood(MusicDirector.Mood.SILENT, 0.4)
+
+func _test_maras_night_prequel() -> void:
+	var chs := MaraLibrary.chapters()
+	_assert(chs.size() == 5, "MaraLibrary defines all 5 Echoes for Mara's Night (2009 Prequel)")
+	var all_ok := true
+	for pid in PuzzleLogic.MARA_PUZZLE_IDS:
+		var v := PuzzleLogic.generate(pid, 20090111)
+		var pv := PuzzleLogic.public_view(v)
+		if v.is_empty() or pv.has("answer") or not PuzzleLogic.validate(v, v["answer"]):
+			all_ok = false
+	_assert(all_ok, "All 5 Mara's Night seeded puzzles generate, hide answers in public_view, and validate cleanly")
+
+	CampaignSave.reset_all("mara")
+	var ms := CampaignState.create(20090111)
+	ms.chapter = 3
+	ms.add_evidence("M1", {"seal_gap": "NORTH"})
+	_assert(CampaignSave.save_run(ms, "mara") and CampaignSave.has_run("mara"),
+		"Mara's Night saves cleanly in isolated user://mara_save.json slot")
+	var loaded := CampaignSave.load_run("mara")
+	_assert(loaded != null and loaded.chapter == 3 and loaded.has_evidence("M1"),
+		"Mara's Night save round-trips Echo 03 + M1 evidence cleanly")
+	_assert(CampaignSave.unlock_ending("mara_paper_copy", "mara") and CampaignSave.unlocked_endings("mara").has("mara_paper_copy"),
+		"Mara's Night unlocks canon ending 'mara_paper_copy' separately from main campaign")
+	_assert(VoiceManager.has_clip("VALE", "Mara, the shutdown alarm just tripped. ECHO is sealing the paper vault — grab the physical ledger before it locks you in."),
+		"Mara's Night Echo 01 Dr. Vale intro line has offline neural voice clip")
+	CampaignSave.reset_all("mara")

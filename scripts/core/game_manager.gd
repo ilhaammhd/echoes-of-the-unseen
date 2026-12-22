@@ -19,6 +19,7 @@ var current_mode: int = Mode.NONE
 var sp_start_fresh: bool = true
 var campaign_start_fresh: bool = true
 var campaign_replay_chapter: int = 0
+var campaign_slot: String = "main"
 var intro_launches_gameplay: bool = false
 ## Message shown once on the main menu (e.g. why a session ended).
 var last_abort_reason: String = ""
@@ -32,19 +33,21 @@ func play_intro_cinematic(launch_gameplay_after: bool = false) -> void:
 
 func start_campaign_new() -> void:
 	_ensure_disconnected_from_multiplayer()
-	CampaignSave.clear_run()
+	CampaignSave.clear_run("main")
 	current_mode = Mode.CAMPAIGN
+	campaign_slot = "main"
 	campaign_start_fresh = true
 	campaign_replay_chapter = 0
 	last_abort_reason = ""
 	_change_scene(GAME_SCENE)
 
 func start_campaign_continue() -> bool:
-	if not CampaignSave.has_run():
-		last_abort_reason = "No saved Experiment 017 campaign was found."
+	if not CampaignSave.has_run("main"):
+		last_abort_reason = "No saved campaign was found."
 		return false
 	_ensure_disconnected_from_multiplayer()
 	current_mode = Mode.CAMPAIGN
+	campaign_slot = "main"
 	campaign_start_fresh = false
 	campaign_replay_chapter = 0
 	last_abort_reason = ""
@@ -54,10 +57,34 @@ func start_campaign_continue() -> bool:
 func start_campaign_chapter_replay(chapter_index: int) -> void:
 	_ensure_disconnected_from_multiplayer()
 	current_mode = Mode.CAMPAIGN
+	campaign_slot = "main"
 	campaign_start_fresh = true
 	campaign_replay_chapter = clampi(chapter_index, 1, ChapterLibrary.chapters().size())
 	last_abort_reason = ""
 	_change_scene(GAME_SCENE)
+
+func start_mara_new() -> void:
+	_ensure_disconnected_from_multiplayer()
+	CampaignSave.clear_run("mara")
+	current_mode = Mode.CAMPAIGN
+	campaign_slot = "mara"
+	campaign_start_fresh = true
+	campaign_replay_chapter = 0
+	last_abort_reason = ""
+	_change_scene(GAME_SCENE)
+
+func start_mara_continue() -> bool:
+	if not CampaignSave.has_run("mara"):
+		last_abort_reason = "No saved Mara's Night prequel run was found."
+		return false
+	_ensure_disconnected_from_multiplayer()
+	current_mode = Mode.CAMPAIGN
+	campaign_slot = "mara"
+	campaign_start_fresh = false
+	campaign_replay_chapter = 0
+	last_abort_reason = ""
+	_change_scene(GAME_SCENE)
+	return true
 
 func start_single_player_new() -> void:
 	_ensure_disconnected_from_multiplayer()

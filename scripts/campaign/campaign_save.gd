@@ -17,7 +17,15 @@ static func _blocked() -> bool:
 static func _default_file() -> Dictionary:
 	return {"version": FILE_VERSION, "endings": [], "run": {}}
 
-static func _read(path: String) -> Dictionary:
+static func _paths(slot: String) -> Array[String]:
+	if slot == "mara":
+		return ["user://mara_save.json", "user://mara_save.json.bak", "user://mara_save.json.tmp"]
+	return [SAVE_PATH, BACKUP_PATH, TEMP_PATH]
+
+static func _valid_endings(slot: String) -> Array[String]:
+	return MaraLibrary.ENDING_IDS if slot == "mara" else ChapterLibrary.ENDING_IDS
+
+static func _read(path: String, slot: String = "main") -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -34,29 +42,32 @@ static func _read(path: String) -> Dictionary:
 		last_error = "Campaign save has an unsupported version."
 		return {}
 	var clean := _default_file()
+	var valid_ends := _valid_endings(slot)
 	if typeof(d.get("endings")) == TYPE_ARRAY:
 		for e in d["endings"]:
-			if typeof(e) == TYPE_STRING and ChapterLibrary.ENDING_IDS.has(e) and not (clean["endings"] as Array).has(e):
+			if typeof(e) == TYPE_STRING and valid_ends.has(e) and not (clean["endings"] as Array).has(e):
 				(clean["endings"] as Array).append(e)
 	var st := CampaignState.from_dict(d.get("run", {}))
 	clean["run"] = st.to_dict() if st != null else {}
 	return clean
 
-static func load_file() -> Dictionary:
+static func load_file(slot: String = "main") -> Dictionary:
 	last_error = ""
-	var primary := _read(SAVE_PATH)
+	var ps := _paths(slot)
+	var primary := _read(ps[0], slot)
 	if not primary.is_empty():
 		return primary
-	var backup := _read(BACKUP_PATH)
+	var backup := _read(ps[1], slot)
 	if not backup.is_empty():
 		push_warning("CampaignSave: primary save unreadable, restored from backup. " + last_error)
 		return backup
 	return _default_file()
 
-static func _write(data: Dictionary) -> bool:
+static func _write(data: Dictionary, slot: String = "main") -> bool:
 	if _blocked():
 		return false
-	var f := FileAccess.open(TEMP_PATH, FileAccess.WRITE)
+	var ps := _paths(slot)
+	var f := FileAccess.open(ps[2], FileAccess.WRITE)
 	if f == null:
 		push_error("CampaignSave: cannot open temp file (error %d)." % FileAccess.get_open_error())
 		return false
@@ -66,55 +77,55 @@ static func _write(data: Dictionary) -> bool:
 	if dir == null:
 		push_error("CampaignSave: cannot open user://.")
 		return false
-	if dir.file_exists(SAVE_PATH.get_file()):
-		if dir.file_exists(BACKUP_PATH.get_file()):
-			dir.remove(BACKUP_PATH.get_file())
-		dir.rename(SAVE_PATH.get_file(), BACKUP_PATH.get_file())
-	var err := dir.rename(TEMP_PATH.get_file(), SAVE_PATH.get_file())
+	if dir.file_exists(ps[0].get_file()):
+		if dir.file_exists(ps[1].get_file()):
+			dir.remove(ps[1].get_file())
+		dir.rename(ps[0].get_file(), ps[1].get_file())
+	var err := dir.rename(ps[2].get_file(), ps[0].get_file())
 	if err != OK:
 		push_error("CampaignSave: commit failed (error %d)." % err)
 		return false
 	return true
 
-static func has_run() -> bool:
-	var run: Dictionary = load_file().get("run", {})
+static func has_run(slot: String = "main") -> bool:
+	var run: Dictionary = load_file(slot).get("run", {})
 	return not run.is_empty() and str(run.get("ending", "")).is_empty()
 
-static func load_run() -> CampaignState:
-	var run: Dictionary = load_file().get("run", {})
+static func load_run(slot: String = "main") -> CampaignState:
+	var run: Dictionary = load_file(slot).get("run", {})
 	if run.is_empty():
 		return null
 	return CampaignState.from_dict(run)
 
-static func save_run(state: CampaignState) -> bool:
+static func save_run(state: CampaignState, slot: String = "main") -> bool:
 	if state == null:
 		return false
-	var data := load_file()
+	var data := load_file(slot)
 	data["run"] = state.to_dict()
-	return _write(data)
+	return _write(data, slot)
 
-static func clear_run() -> bool:
-	var data := load_file()
+static func clear_run(slot: String = "main") -> bool:
+	var data := load_file(slot)
 	data["run"] = {}
-	return _write(data)
+	return _write(data, slot)
 
-static func unlock_ending(ending_id: String) -> bool:
-	if not ChapterLibrary.ENDING_IDS.has(ending_id):
+static func unlock_ending(ending_id: String, slot: String = "main") -> bool:
+	if not _valid_endings(slot).has(ending_id):
 		push_error("CampaignSave: unknown ending '%s'." % ending_id)
 		return false
-	var data := load_file()
+	var data := load_file(slot)
 	var endings: Array = data["endings"]
 	if not endings.has(ending_id):
 		endings.append(ending_id)
 	data["run"] = {}
-	return _write(data)
+	return _write(data, slot)
 
-static func unlocked_endings() -> Array:
-	return (load_file().get("endings", []) as Array).duplicate()
+static func unlocked_endings(slot: String = "main") -> Array:
+	return (load_file(slot).get("endings", []) as Array).duplicate()
 
-static func reset_all() -> void:
+static func reset_all(slot: String = "main") -> void:
 	var dir := DirAccess.open("user://")
 	if dir:
-		for p in [SAVE_PATH, BACKUP_PATH, TEMP_PATH]:
+		for p in _paths(slot):
 			if dir.file_exists(p.get_file()):
 				dir.remove(p.get_file())

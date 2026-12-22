@@ -248,6 +248,20 @@ func _build_ui() -> void:
 				_transition_and_call(func() -> void: GameManager.start_single_player_new())
 	))
 
+	# --- Prequel Story Banner: MARA'S NIGHT — THE 2009 SHUTDOWN (5 Echoes) ---
+	var mara_run := CampaignSave.load_run("mara") if CampaignSave.has_run("mara") else null
+	var mara_cta := "▶  CONTINUE ECHO %02d/05" % clampi(mara_run.chapter, 1, 5) if mara_run != null else "▶  PLAY PREQUEL"
+	_primary_box.add_child(_make_prequel_banner(
+		"res://assets/intro/shot_02_mara_archive.jpg",
+		"PREQUEL STORY  •  5 ECHOES  •  11 JAN 2009",
+		"MARA'S NIGHT — THE 2009 SHUTDOWN",
+		"Play as Mara Orlov the night Experiment 017 collapsed. Smuggle the five paper files out while ECHO locks doors and re-cuts cameras.",
+		mara_cta,
+		func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_open_mara_menu()
+	))
+
 	_continue_btn = Button.new()
 	_continue_btn.text = "▶  Continue Saved Room 404 Prologue"
 	_continue_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -678,6 +692,128 @@ func _make_poster_card(img_path: String, badge_txt: String, title_txt: String, d
 	info_vb.add_child(cta_btn)
 
 	return card
+
+func _make_prequel_banner(img_path: String, badge_txt: String, title_txt: String, desc_txt: String, cta_txt: String, cb: Callable) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(0, 96)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.06, 0.055, 0.075, 0.92)
+	st.border_color = Color(0.86, 0.36, 0.20, 0.85)
+	st.set_border_width_all(1)
+	st.border_width_left = 4
+	st.set_corner_radius_all(10)
+	st.content_margin_left = 12
+	st.content_margin_right = 16
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	card.add_theme_stylebox_override("panel", st)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	card.add_child(row)
+
+	var tex := load(img_path)
+	if tex is Texture2D:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(138, 76)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		row.add_child(tr)
+
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 2)
+	row.add_child(vb)
+
+	var b_lbl := Label.new()
+	b_lbl.text = badge_txt
+	b_lbl.add_theme_font_size_override("font_size", 10)
+	b_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	vb.add_child(b_lbl)
+
+	var t_lbl := Label.new()
+	t_lbl.text = title_txt
+	t_lbl.add_theme_font_size_override("font_size", 17)
+	t_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	vb.add_child(t_lbl)
+
+	var d_lbl := Label.new()
+	d_lbl.text = desc_txt
+	d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d_lbl.add_theme_font_size_override("font_size", 12)
+	d_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	vb.add_child(d_lbl)
+
+	var cta_btn := Button.new()
+	cta_btn.text = cta_txt
+	cta_btn.custom_minimum_size = Vector2(210, 44)
+	cta_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UITheme.style_button(cta_btn, true, 44.0)
+	cta_btn.pressed.connect(cb)
+	row.add_child(cta_btn)
+	return card
+
+func _open_mara_menu() -> void:
+	_clear_modal()
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(640, 320)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT_HI, true))
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var hdr := Label.new()
+	hdr.text = "MARA'S NIGHT — THE 2009 SHUTDOWN (5-ECHO PREQUEL)"
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_theme_font_size_override("font_size", 17)
+	hdr.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	top.add_child(hdr)
+
+	var back := Button.new()
+	back.text = "Back"
+	UITheme.style_button(back, false, 36.0)
+	back.pressed.connect(_clear_modal)
+	top.add_child(back)
+
+	var endings := CampaignSave.unlocked_endings("mara")
+	var info := Label.new()
+	info.text = "11 JAN 2009, 02:41 AM. Play as maintenance engineer Mara Orlov during the collapse of Experiment 017. Separate save slot from The Last Witness. Endings unlocked: %d / 3." % endings.size()
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_theme_font_size_override("font_size", 13)
+	info.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	vb.add_child(info)
+
+	if CampaignSave.has_run("mara"):
+		var saved := CampaignSave.load_run("mara")
+		var echo_idx := saved.chapter if saved != null else 1
+		var cont := Button.new()
+		cont.text = "Continue Mara's Night (Echo %02d / 05)" % echo_idx
+		UITheme.style_button(cont, true, 46.0)
+		cont.pressed.connect(func() -> void:
+			AudioEngine.play_sfx("ui_click", -5.0)
+			_clear_modal()
+			_transition_and_call(func() -> void: GameManager.start_mara_continue())
+		)
+		vb.add_child(cont)
+
+	var start_new := Button.new()
+	start_new.text = "New Prequel Run (Echo 01 — The Paper Vault)"
+	UITheme.style_button(start_new, not CampaignSave.has_run("mara"), 46.0)
+	start_new.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_clear_modal()
+		_transition_and_call(func() -> void: GameManager.start_mara_new())
+	)
+	vb.add_child(start_new)
+
+	_modal_layer.add_child(card)
+	_modal_layer.visible = true
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = false
 
 func _launch_first_time_intro() -> void:
 	GameManager.play_intro_cinematic(true)
