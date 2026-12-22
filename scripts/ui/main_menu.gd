@@ -561,8 +561,8 @@ func _open_how_to_play() -> void:
 		"• Android: Drag the left thumbstick to walk, drag the right side of the screen to look around, aim the center dot at any object, and tap the red action button.\n• PC: WASD to move, Mouse to look, E to interact, Tab for Case File, Esc for Menu.\n• Phones, radios, intercoms, and speakers answer back with spoken voice clues."],
 		["2. VERIFY IN YOUR CASE FILE",
 		"• Do not blindly trust the first voice or any red [ECHO LABEL] screen — machines can reorder footage or suggest wrong codes.\n• Open CASE FILE (top-right button or Tab) to compare claims against physical anchors: embossed notches, broken-circle seals, mechanical printer counters, and paper registers."],
-		["3. SOLVE & DECIDE (SOLO OR LOCAL WI-FI)",
-		"• Solo (Experiment 017): Solve 12 escalating mystery Echoes and choose from 7 endings. If stuck, tap 'Need a Hint?' inside any puzzle.\n• Multiplayer (2–5 Friends on Same Wi-Fi): Host a room, share your local IP, compare conflicting observations on the shared Evidence Board, and vote together."]
+		["3. COMPLETE STORY TASKS & DECIDE (SOLO OR LOCAL WI-FI)",
+		"• Solo Stories (The Last Witness & Mara's Night): Follow the red beacon, complete hands-on Story Tasks (flip breakers, pull bolts, verify tapes) with zero frustrating riddles, and choose your ending.\n• Multiplayer (2–5 Friends on Same Wi-Fi): Host a room, share your local IP, compare conflicting clock clues, and vote out the liar."]
 	]
 
 	for st in steps:

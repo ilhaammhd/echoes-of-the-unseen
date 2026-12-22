@@ -381,51 +381,50 @@ func _collect_puzzle_clues() -> Array[String]:
 	var out: Array[String] = []
 	var jsize := state.journal.size()
 	for i in range(maxi(0, jsize - 4), jsize):
-		out.append(str(state.journal[i]))
+		var item: Variant = state.journal[i]
+		out.append(str(item.get("text", "")) if typeof(item) == TYPE_DICTIONARY else str(item))
 	return out
 
 func _open_puzzle() -> void:
 	var pid := str(_chapter_def["puzzle_id"])
 	if state.has_flag(pid + "_solved"):
-		hud.show_dialogue("THOUGHT", "Already solved.")
+		hud.show_dialogue("THOUGHT", "Task already completed.")
 		return
-	_hint_step = 0
-	var modal := PuzzleModal.new()
-	modal.setup(PuzzleLogic.public_view(_puzzle_variant), _collect_puzzle_clues())
+	var modal := TaskModal.new()
+	modal.setup(_puzzle_variant, _collect_puzzle_clues())
 	modal.closed.connect(_close_modal)
-	modal.hint_requested.connect(func() -> void:
-		var hint_txt := PuzzleLogic.hint(_puzzle_variant, _hint_step)
-		_hint_step += 1
-		modal.show_hint(hint_txt)
-	)
-	modal.submitted.connect(func(sub: Variant) -> void: _on_puzzle_submitted(modal, pid, sub))
+	modal.completed.connect(func() -> void: _complete_story_task(pid))
 	_show_modal(modal)
 
-func _on_puzzle_submitted(modal: PuzzleModal, pid: String, sub: Variant) -> void:
+func _complete_story_task(pid: String) -> void:
+	AudioEngine.play_sfx("vote_chime", -2.0)
+	state.set_flag(pid + "_solved", true)
+	var rew: Dictionary = _chapter_def.get("puzzle_reward", {})
+	for f in rew.get("sets", []):
+		state.set_flag(str(f), true)
+	var ev_id := str(rew.get("evidence", ""))
+	if not ev_id.is_empty():
+		state.add_evidence(ev_id, _context)
+	var jtxt := str(rew.get("journal", "")).format(_context)
+	if not jtxt.is_empty():
+		state.add_journal(jtxt)
+	_close_modal()
+	hud.show_coach_tip("✓ TASK COMPLETE! Follow the red beacon to continue the story.", false)
+	_play_discovery(rew.get("lines", [["THOUGHT", "Task complete."]]), ev_id)
+	_refresh_hud()
+	_persist()
+
+func _on_puzzle_submitted(modal: Control, pid: String, sub: Variant) -> void:
 	if PuzzleLogic.validate(_puzzle_variant, sub):
-		AudioEngine.play_sfx("vote_chime", -2.0)
-		state.set_flag(pid + "_solved", true)
-		var rew: Dictionary = _chapter_def.get("puzzle_reward", {})
-		for f in rew.get("sets", []):
-			state.set_flag(str(f), true)
-		var ev_id := str(rew.get("evidence", ""))
-		if not ev_id.is_empty():
-			state.add_evidence(ev_id, _context)
-		var jtxt := str(rew.get("journal", "")).format(_context)
-		if not jtxt.is_empty():
-			state.add_journal(jtxt)
-		_close_modal()
-		hud.show_coach_tip("✓ DECEPTION CAUGHT! You verified the physical proof — follow the red beacon.", false)
-		_play_discovery(rew.get("lines", [["THOUGHT", "Verified."]]), ev_id)
-		_refresh_hud()
-		_persist()
+		_complete_story_task(pid)
 	else:
 		AudioEngine.play_sfx("door_locked", -3.0)
 		var att := state.note_attempt(pid)
 		var sc := PuzzleLogic.score(_puzzle_variant, sub)
-		modal.show_feedback("Not quite (%d correct). Check your Case File and try again." % sc, true)
-		if att >= 2:
-			modal.show_hint(PuzzleLogic.hint(_puzzle_variant, att - 2))
+		if modal is PuzzleModal:
+			(modal as PuzzleModal).show_feedback("Not quite (%d correct). Check your Case File and try again." % sc, true)
+			if att >= 2:
+				(modal as PuzzleModal).show_hint(PuzzleLogic.hint(_puzzle_variant, att - 2))
 		_persist()
 
 func _open_chapter_choice() -> void:

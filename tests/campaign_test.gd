@@ -143,11 +143,11 @@ func _test_live_lap01_to_lap02_session() -> void:
 		"Lap 01 phone and paper register interactions record flags and immutable signature evidence")
 
 	cs._on_interaction_requested("plates")
-	var modal := cs._active_modal as PuzzleModal
-	_assert(is_instance_valid(modal), "Lap 01 wall plates opens interactive PuzzleModal")
-	cs._on_puzzle_submitted(modal, "lap01_sequence", cs._puzzle_variant["answer"])
+	var modal := cs._active_modal as TaskModal
+	_assert(is_instance_valid(modal), "Lap 01 wall plates opens interactive TaskModal")
+	modal.completed.emit()
 	_assert(cs.state.has_flag("lap01_sequence_solved") and cs.state.has_flag("hatch_unlocked"),
-		"Submitting seeded answer solves Lap 01 plates and unlocks hatch")
+		"Completing Lap 01 Story Task solves plates and unlocks hatch")
 
 	cs._on_interaction_requested("mirror")
 	cs._on_interaction_requested("mirror")
