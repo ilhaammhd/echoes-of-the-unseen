@@ -12,12 +12,15 @@ signal drawer_open_requested
 
 var world: RoomController
 var hud: GameHud
+var mp_tasks: MpWorldTasks = null
 var mp_players: Dictionary = {} # int peer_id -> MultiplayerPlayer
 var local_mp_player: MultiplayerPlayer = null
 
 var _interact_limiter := RateLimiter.new(3, 2.0)
 var _decoy_anomaly_timer: float = 19.0
 var _delayed_anomaly_queue: Array[Dictionary] = [] # [{delay: float, kind: String}]
+var _delayed_sabotage_queue: Array[Dictionary] = [] # [{delay: float, sid: String}]
+var _truth_bonus_granted: bool = false
 var _anomaly_rng := RandomNumberGenerator.new()
 
 func setup(p_world: RoomController, p_hud: GameHud) -> void:
@@ -27,8 +30,10 @@ func setup(p_world: RoomController, p_hud: GameHud) -> void:
 	_anomaly_rng.seed = LobbyManager.match_seed ^ 0x6C8E9CF5
 
 	world.reset_for_multiplayer_round()
+	mp_tasks = MpWorldTasks.new()
+	mp_tasks.setup(world, world.get_interactables())
 	hud.touch_controls.set_multiplayer_enabled(true)
-	hud.set_controls_hint("WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  TAB ROLE & VOTING  |  ESC MENU")
+	hud.set_controls_hint("WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  V CAMERA  |  TAB ROLE & VOTE  |  ESC MENU")
 
 	_spawn_all_characters()
 
@@ -94,6 +99,7 @@ func _spawn_all_characters() -> void:
 			local_mp_player = mp_char
 			local_mp_player.local_interaction_requested.connect(request_prop_interaction)
 			local_mp_player.local_focus_changed.connect(func(id: String, verb: String) -> void: hud.update_prompt(id, verb))
+			local_mp_player.camera_mode_changed.connect(func(lbl: String) -> void: hud.touch_controls.set_camera_mode_label(lbl))
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_host() or VotingManager.current_phase != VotingManager.Phase.INVESTIGATION:
@@ -107,6 +113,16 @@ func _process(delta: float) -> void:
 			_delayed_anomaly_queue.remove_at(i)
 			NetBroadcast.to_scene_ready(self, &"_rpc_trigger_unattributed_anomaly", [kind], true)
 		i -= 1
+
+	# Deliver queued delayed Manipulator station sabotages (unattributed so nobody can fingerprint the saboteur!)
+	var s_i := _delayed_sabotage_queue.size() - 1
+	while s_i >= 0:
+		_delayed_sabotage_queue[s_i]["delay"] = float(_delayed_sabotage_queue[s_i]["delay"]) - delta
+		if float(_delayed_sabotage_queue[s_i]["delay"]) <= 0.0:
+			var sid := str(_delayed_sabotage_queue[s_i]["sid"])
+			_delayed_sabotage_queue.remove_at(s_i)
+			NetBroadcast.to_scene_ready(self, &"_rpc_sync_mp_station", [sid, false, "⚠ SABOTAGE! A room station tripped offline — lights failing!"], true)
+		s_i -= 1
 
 	# Occasional decoy ambient anomaly so room effects never prove Manipulator presence alone.
 	_decoy_anomaly_timer -= delta
@@ -139,13 +155,52 @@ func _server_validate_and_run_prop_interaction(actor_peer_id: int, interaction_i
 		if pnode.global_position.distance_to(prop_pos) > 5.2:
 			return
 
-	if interaction_id == "door":
+	if interaction_id == "door" or interaction_id == MpWorldTasks.BELL_ID:
 		var msg := VotingManager.server_try_trigger_discussion_from_door(actor_peer_id)
 		if not msg.is_empty():
 			if actor_peer_id == 1:
-				_on_private_notice("THRESHOLD", msg)
+				_on_private_notice("COUNCIL BELL", msg)
 			else:
-				_rpc_private_notice.rpc_id(actor_peer_id, "THRESHOLD", msg)
+				_rpc_private_notice.rpc_id(actor_peer_id, "COUNCIL BELL", msg)
+		return
+
+	if is_instance_valid(mp_tasks) and interaction_id in MpWorldTasks.STATION_IDS:
+		VotingManager.server_record_prop_interaction(actor_peer_id)
+		var is_manip := (RoleManager.server_get_manipulator_id() == actor_peer_id)
+		if mp_tasks.is_station_active(interaction_id):
+			if is_manip:
+				_delayed_sabotage_queue.append({"delay": _anomaly_rng.randf_range(3.2, 5.2), "sid": interaction_id})
+				var sab_msg := "Sabotage armed on %s — it will trip offline in a few seconds after you walk away." % interaction_id.to_upper()
+				if actor_peer_id == 1:
+					_on_private_notice("SECRET SABOTAGE", sab_msg)
+				else:
+					_rpc_private_notice.rpc_id(actor_peer_id, "SECRET SABOTAGE", sab_msg)
+			else:
+				var ok_msg := "This station is already online and feeding power to the Truth Archive."
+				if actor_peer_id == 1:
+					_on_private_notice("STATION ONLINE", ok_msg)
+				else:
+					_rpc_private_notice.rpc_id(actor_peer_id, "STATION ONLINE", ok_msg)
+			return
+		# Restore the 3D physical station for all players simultaneously!
+		var actor_name := LobbyManager.get_player_name(actor_peer_id)
+		NetBroadcast.to_scene_ready(self, &"_rpc_sync_mp_station", [interaction_id, true, "⚡ %s restored %s!" % [actor_name, interaction_id.replace("mp_", "").to_upper()]], true)
+		if not _truth_bonus_granted and mp_tasks.restored_count() >= MpWorldTasks.STATION_IDS.size():
+			_truth_bonus_granted = true
+			var manip_id := RoleManager.server_get_manipulator_id()
+			var bonus_txt := "ALL 3 ROOM STATIONS ONLINE! Verified Facility Audit: "
+			if manip_id > 0:
+				var suspects: Array[String] = []
+				for pid in LobbyManager.get_sorted_peer_ids():
+					if pid != manip_id:
+						suspects.append(LobbyManager.get_player_name(pid))
+				if not suspects.is_empty():
+					bonus_txt += "%s's physical badge log is 100%% VERIFIED AUTHENTIC." % suspects[_anomaly_rng.randi_range(0, suspects.size() - 1)]
+				else:
+					bonus_txt += "All physical clock records are now locked against tampering."
+			else:
+				bonus_txt += "Physical room logs confirm NO Manipulator was seeded in this round!"
+			NetBroadcast.to_scene_ready(self, &"_rpc_broadcast_truth_bonus", [bonus_txt], true)
 		return
 
 	VotingManager.server_record_prop_interaction(actor_peer_id)
@@ -204,8 +259,12 @@ func _on_outcome_revealed(res: Dictionary) -> void:
 
 func _on_round_restarted() -> void:
 	_delayed_anomaly_queue.clear()
+	_delayed_sabotage_queue.clear()
+	_truth_bonus_granted = false
 	_interact_limiter.clear()
 	world.reset_for_multiplayer_round()
+	if is_instance_valid(mp_tasks):
+		mp_tasks.reset_all()
 	_spawn_all_characters()
 
 func _update_top_banner(sec_left: int) -> void:
@@ -219,7 +278,8 @@ func _update_top_banner(sec_left: int) -> void:
 			p_str = "OUTCOME"
 	var t_part := ("  |  %ds" % sec_left) if sec_left > 0 else ""
 	var r_part := ("  |  ROLE: " + RoleManager.my_role_title.to_upper()) if not RoleManager.my_role_title.is_empty() else ""
-	hud.set_status("ROOM %s  |  %s%s%s" % [LobbyManager.lobby_room_code, p_str, t_part, r_part])
+	var s_part := ("  |  STATIONS %d/3" % mp_tasks.restored_count()) if is_instance_valid(mp_tasks) else ""
+	hud.set_status("ROOM %s  |  %s%s%s%s" % [LobbyManager.lobby_room_code, p_str, t_part, s_part, r_part])
 
 # --- RPCs ---
 @rpc("any_peer", "call_remote", "reliable")
@@ -256,3 +316,24 @@ func _rpc_trigger_unattributed_anomaly(anomaly: String) -> void:
 		"radio_burst":
 			world.pulse_anomaly_light()
 			AudioEngine.play_sfx("radio_static", -4.0)
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_sync_mp_station(station_id: String, active: bool, notice: String) -> void:
+	if is_instance_valid(mp_tasks):
+		mp_tasks.apply_station_state(station_id, active, false)
+	if active:
+		AudioEngine.play_sfx("vote_chime", -4.0)
+	else:
+		AudioEngine.play_sfx("glitch_hit", -2.0)
+		world.trigger_light_flicker()
+		world.pulse_anomaly_light()
+	_update_top_banner(VotingManager.phase_time_left)
+	if not notice.is_empty():
+		hud.show_coach_tip(notice, false)
+		VotingManager.discussion_log.append({"sender": "ROOM POWER", "text": notice, "accusation": false})
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_broadcast_truth_bonus(bonus_text: String) -> void:
+	AudioEngine.play_sfx("vote_chime", -1.0)
+	hud.show_dialogue("ARCHIVE AUDIT (3/3 STATIONS)", bonus_text)
+	VotingManager.discussion_log.append({"sender": "ARCHIVE AUDIT", "text": bonus_text, "accusation": false})
