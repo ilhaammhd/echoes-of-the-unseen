@@ -21,6 +21,9 @@ var _interactables: Dictionary = {}
 var _beacon_node: Node3D = null
 var _beacon_base_y: float = 0.0
 var _beacon_time: float = 0.0
+var _beacon_target_id: String = ""
+var _beacon_target_pos: Vector3 = Vector3.ZERO
+var _beacon_target_name: String = ""
 
 func _ready() -> void:
 	name = "ChapterWorld"
@@ -237,11 +240,18 @@ func set_objective_target(interaction_id: String) -> void:
 	if is_instance_valid(_beacon_node):
 		_beacon_node.queue_free()
 		_beacon_node = null
+	_beacon_target_id = ""
+	_beacon_target_name = ""
+	_beacon_target_pos = Vector3.ZERO
 	if interaction_id.is_empty() or not _interactables.has(interaction_id) or not is_instance_valid(_chapter_root):
 		return
 	var target: StaticBody3D = _interactables[interaction_id]
 	if not is_instance_valid(target):
 		return
+	_beacon_target_id = interaction_id
+	_beacon_target_pos = target.global_position
+	var lbl_node := target.get_node_or_null("ObjectLabel") as Label3D
+	_beacon_target_name = lbl_node.text if lbl_node else interaction_id.to_upper()
 	var sz: Vector3 = target.get_meta("box_size", Vector3(0.4, 0.4, 0.4))
 	_beacon_node = Node3D.new()
 	_beacon_node.name = "ObjectiveBeacon"
@@ -260,6 +270,24 @@ func set_objective_target(interaction_id: String) -> void:
 	diamond.material_override = mat
 	_beacon_node.add_child(diamond)
 	_chapter_root.add_child(_beacon_node)
+
+func get_objective_target_info() -> Dictionary:
+	return {"id": _beacon_target_id, "name": _beacon_target_name, "pos": _beacon_target_pos}
+
+func trigger_discovery_pulse(is_lie: bool = false) -> void:
+	if not is_instance_valid(_accent_light):
+		return
+	var orig_col := _accent_light.light_color
+	var orig_e := _accent_light.light_energy
+	var pulse_col := Color(1.0, 0.14, 0.12) if is_lie else Color(0.95, 0.78, 0.34)
+	_accent_light.light_color = pulse_col
+	var tw := create_tween()
+	tw.tween_property(_accent_light, "light_energy", orig_e + 1.85, 0.20)
+	tw.tween_property(_accent_light, "light_energy", orig_e, 0.65)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(_accent_light):
+			_accent_light.light_color = orig_col
+	)
 
 func set_phone_ringing(ringing: bool) -> void:
 	_phone_ringing = ringing

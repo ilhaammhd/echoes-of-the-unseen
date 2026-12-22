@@ -44,6 +44,7 @@ var _coach_stage: int = 0
 var _spawn_pos: Vector3 = Vector3.ZERO
 var _hint_step: int = 0
 var _contradiction_shown: bool = false
+var _dist_accum: float = 0.0
 
 func _chapter_list() -> Array:
 	return MaraLibrary.chapters() if _is_mara else ChapterLibrary.chapters()
@@ -156,11 +157,27 @@ func _load_current_chapter(with_fade: bool) -> void:
 			hud.show_coach_tip("02:41 AM — Follow the red beacon to Dr. Vale's WALL INTERCOM, then grab the Paper Binder.")
 		else:
 			_update_coach_tip()
-		if not with_fade and not GameManager.campaign_start_fresh and not state.journal.is_empty():
-			var last_note: Dictionary = state.journal.back()
-			_queue_lines([["LAST CASE NOTE", str(last_note["text"])], ["NEXT", get_current_objective()]])
+		var start_intro := func() -> void:
+			if not with_fade and not GameManager.campaign_start_fresh and not state.journal.is_empty():
+				var last_note: Dictionary = state.journal.back()
+				_queue_lines([["LAST CASE NOTE", str(last_note["text"])], ["NEXT", get_current_objective()]])
+			else:
+				_queue_lines(_chapter_def.get("intro", []))
+		if DisplayServer.get_name() != "headless":
+			var brief := StoryBriefingModal.create_echo_briefing(
+				state.chapter,
+				_chapter_list().size(),
+				str(_chapter_def.get("title", "")),
+				str(_chapter_def.get("location", "")),
+				_is_mara
+			)
+			brief.dismissed.connect(func() -> void:
+				_close_modal()
+				start_intro.call()
+			)
+			_show_modal(brief)
 		else:
-			_queue_lines(_chapter_def.get("intro", []))
+			start_intro.call()
 		_transition_busy = false
 
 	if with_fade:
@@ -176,6 +193,15 @@ func _process(delta: float) -> void:
 			_coach_stage = 2
 			_update_coach_tip()
 	if not _transition_busy and _active_modal == null and state != null and state.ending.is_empty():
+		_dist_accum += delta
+		if _dist_accum >= 0.25 and is_instance_valid(world) and is_instance_valid(player):
+			_dist_accum = 0.0
+			var tinfo := world.get_objective_target_info()
+			var tname := str(tinfo.get("name", ""))
+			if not tname.is_empty():
+				var dist := player.global_position.distance_to(tinfo.get("pos", Vector3.ZERO))
+				var mission := "Smuggle the 5 paper files out before ECHO seals the facility." if _is_mara else CASE_MISSION
+				hud.set_objective("MISSION: %s\nNEXT: %s\n► %.1fm — %s" % [mission, get_current_objective(), dist, tname])
 		_director_timer -= delta
 		if _director_timer <= 0.0:
 			_director_timer = DIRECTOR_TICK_SEC
@@ -357,6 +383,19 @@ func _handle_read(it: Dictionary) -> void:
 		var ev_id := str(st.get("evidence", ""))
 		if not ev_id.is_empty():
 			state.add_evidence(ev_id, _context)
+			world.trigger_discovery_pulse(false)
+			if DisplayServer.get_name() != "headless" and (ev_id.begins_with("F") or ev_id.begins_with("M")):
+				for ev_rec in state.evidence:
+					if str(ev_rec.get("id", "")) == ev_id:
+						var ev_modal := StoryBriefingModal.create_evidence_popup(
+							str(ev_rec.get("title", ev_id)),
+							str(ev_rec.get("issuer", "ARCHIVE")),
+							str(ev_rec.get("payload", "")),
+							bool(ev_rec.get("echo", false))
+						)
+						ev_modal.dismissed.connect(_close_modal)
+						_show_modal(ev_modal)
+						break
 		var jtxt := str(st.get("journal", "")).format(_context)
 		if not jtxt.is_empty():
 			state.add_journal(jtxt)
@@ -410,6 +449,7 @@ func _complete_story_task(pid: String) -> void:
 	if not jtxt.is_empty():
 		state.add_journal(jtxt)
 	_close_modal()
+	world.trigger_discovery_pulse(true)
 	hud.show_coach_tip("✓ TASK COMPLETE! Follow the red beacon to continue the story.", false)
 	_play_discovery(rew.get("lines", [["THOUGHT", "Task complete."]]), ev_id)
 	_refresh_hud()

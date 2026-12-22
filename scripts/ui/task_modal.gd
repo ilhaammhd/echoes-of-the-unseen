@@ -1,124 +1,186 @@
 class_name TaskModal
 extends PanelContainer
-## Obsessive, tactile Interactive Story Tasks for all Echoes in
-## "The Last Witness" (12 Echoes) and "Mara's Night" (5 Echoes).
-##
-## Features 3 hands-on mini-mechanics (zero frustrating dead-ends, pure tension & dopamine):
-##   1. SEQUENCE -> Live Signal-Lock Bar (tap in the green lock zone) + live ECHO Interference Purge!
-##   2. CLASSIFY -> Papers-Please Evidence Stamper (Stamp AUTHENTIC ✓ vs REJECT ECHO FAKE ✕).
-##   3. ROUNDS   -> Hold-to-Decode Magnetic Tape Spooler + Story Truth Confirmation.
+## Four distinct, story-driven detective mini-games replacing the repetitive green bar:
+##   1. KEYPAD_CRACKER : Physical Wall Keypad / Lock Sequence (shows Case File clue + LED code slots)
+##   2. CCTV_SCRUBBER  : Live Security Video Timeline Scrubber (drag slider to catch ECHO's splice cut!)
+##   3. SPOT_THE_LIE   : Side-by-Side Contradiction Confrontation (Authenticate Proof vs Expose ECHO Lie)
+##   4. WIRE_BYPASS    : Interactive Relay Fuse-Box Patching (connect source terminals to matching sockets)
 
 signal completed
 signal closed
 
-enum Mode { SIGNAL_LOCK, EVIDENCE_STAMP, TAPE_DECODE }
+enum Mode { KEYPAD_CRACKER, CCTV_SCRUBBER, SPOT_THE_LIE, WIRE_BYPASS }
 
-var _mode: int = Mode.SIGNAL_LOCK
-var _title_text: String = "STORY TASK"
+const SCRUBBER_IDS := ["lap03_timeline", "lap06_route", "mara02_camera_cut"]
+const WIRE_IDS := ["lap05_intercom", "lap10_triad", "mara03_wiring", "mara04_desk_lock"]
+const KEYPAD_IDS := ["lap01_sequence", "lap08_gate", "mara01_vault_seals", "mara05_service_exit"]
+
+var _mode: int = Mode.KEYPAD_CRACKER
+var _title_text: String = "DETECTIVE TASK"
 var _clues: Array[String] = []
 var _steps: Array[Dictionary] = []
 var _step_idx: int = 0
 var _mistakes: int = 0
-var _echo_blocked: bool = false
-var _echo_alert_active: bool = false
-var _echo_triggered: bool = false
 var _task_done: bool = false
 
 # Shared UI
 var _progress_bar: ProgressBar
 var _status_lbl: Label
-var _card_title_lbl: Label
-var _card_body_lbl: Label
 var _insight_lbl: Label
 var _finish_btn: Button
-var _echo_alert_box: PanelContainer
+var _body_box: VBoxContainer
 
-# Mode 1: Live Signal-Lock Bar
-var _needle_pos: float = 0.0
-var _needle_dir: float = 1.0
-var _needle_speed: float = 1.05
-var _zone_min: float = 0.30
-var _zone_max: float = 0.70
-var _lock_bar_track: Control
-var _lock_zone_rect: ColorRect
-var _lock_needle_rect: ColorRect
-var _lock_btn: Button
+# Mode 1: Keypad Cracker
+var _keypad_slots: Array[Label] = []
+var _keypad_btns: Array[Button] = []
+var _keypad_items: Array = []
+var _keypad_answer: Array = []
 
-# Mode 2: Evidence Stamper
-var _stamp_real_btn: Button
-var _stamp_fake_btn: Button
+# Mode 2: CCTV Scrubber
+var _scrub_slider: HSlider
+var _scrub_canvas: _ScrubFrameCanvas
+var _scrub_mark_btn: Button
+var _scrub_targets: Array[float] = [0.28, 0.62, 0.84]
+var _scrub_time_lbl: Label
 
-# Mode 3: Hold-to-Decode Tape Spooler
-var _hold_decoding: bool = false
-var _decode_progress: float = 0.0
-var _decode_bar: ProgressBar
-var _hold_btn: Button
-var _confirm_row: VBoxContainer
+# Mode 3: Spot the Lie
+var _lie_title_lbl: Label
+var _lie_body_lbl: Label
+var _lie_real_btn: Button
+var _lie_fake_btn: Button
+
+# Mode 4: Wire Bypass
+var _wire_canvas: _WireBoardCanvas
+var _wire_left_btns: Array[Button] = []
+var _wire_right_btns: Array[Button] = []
+var _wire_selected_left: int = -1
+var _wire_pairs: Array[Vector2i] = []
+var _wire_labels: Array[String] = []
+var _wire_right_order: Array[int] = []
 
 func setup(variant: Dictionary, clues: Array[String] = []) -> void:
-	_title_text = str(variant.get("title", "STORY TASK"))
+	_title_text = str(variant.get("title", "DETECTIVE TASK"))
 	_clues = clues
+	var pid := str(variant.get("id", ""))
 	var kind := str(variant.get("kind", ""))
-	if kind == PuzzleLogic.KIND_CLASSIFY:
-		_mode = Mode.EVIDENCE_STAMP
-		_steps = _build_stamp_steps(variant)
-	elif kind == PuzzleLogic.KIND_ROUNDS:
-		_mode = Mode.TAPE_DECODE
-		_steps = _build_tape_steps(variant)
-	else:
-		_mode = Mode.SIGNAL_LOCK
-		_steps = _build_lock_steps(variant)
 
-	custom_minimum_size = Vector2(780, 510)
+	if pid in SCRUBBER_IDS:
+		_mode = Mode.CCTV_SCRUBBER
+		_steps = _build_scrubber_steps(variant)
+	elif pid in WIRE_IDS:
+		_mode = Mode.WIRE_BYPASS
+		_steps = _build_wire_steps(variant)
+	elif pid in KEYPAD_IDS or kind == PuzzleLogic.KIND_SEQUENCE:
+		_mode = Mode.KEYPAD_CRACKER
+		_steps = _build_keypad_steps(variant)
+	else:
+		_mode = Mode.SPOT_THE_LIE
+		_steps = _build_lie_steps(variant)
+
+	custom_minimum_size = Vector2(780, 520)
 	add_theme_stylebox_override("panel", UITheme.make_panel_style(bool(SettingsManager.get_setting("high_contrast_ui", false)), UITheme.COL_ACCENT_HI, true))
 	_build()
-	_load_current_step()
+	_refresh_mode_ui()
 
-func _build_lock_steps(v: Dictionary) -> Array[Dictionary]:
+func _build_keypad_steps(v: Dictionary) -> Array[Dictionary]:
+	_keypad_items = v.get("items", []).duplicate(true)
+	_keypad_answer = v.get("answer", []).duplicate(true)
 	var out: Array[Dictionary] = []
+	var by_id: Dictionary = {}
+	for it in _keypad_items:
+		by_id[str(it["id"])] = str(it["label"])
+	for i in range(_keypad_answer.size()):
+		var aid := str(_keypad_answer[i])
+		out.append({"id": aid, "label": str(by_id.get(aid, aid))})
+	return out
+
+func _build_scrubber_steps(v: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var items: Array = v.get("items", [])
+	var count := clampi(items.size(), 2, 3)
+	var targets := [0.24, 0.58, 0.84]
+	for i in range(count):
+		var lbl := str(items[i].get("label", "Clip #%d" % (i + 1))) if i < items.size() else "Splice Cut #%d" % (i + 1)
+		out.append({
+			"target": targets[i % targets.size()],
+			"label": lbl,
+			"caption": "SPLICE #%d: %s" % [i + 1, lbl]
+		})
+	return out
+
+func _build_wire_steps(v: Dictionary) -> Array[Dictionary]:
+	_wire_labels.clear()
 	var by_id: Dictionary = {}
 	for it in v.get("items", []):
 		by_id[str(it["id"])] = str(it["label"])
 	var ans: Array = v.get("answer", [])
-	for i in range(ans.size()):
-		var aid := str(ans[i])
-		var lbl := str(by_id.get(aid, aid))
-		out.append({
-			"title": "CIRCUIT LOCK %d OF %d" % [i + 1, ans.size()],
-			"body": lbl,
-			"success": "✓ LOCKED IN: %s — heavy bolt retracted!" % lbl
-		})
+	if ans.size() >= 2:
+		for a in ans:
+			_wire_labels.append(str(by_id.get(str(a), str(a))))
+	else:
+		for it in v.get("items", []):
+			_wire_labels.append(str(it["label"]))
+	if _wire_labels.size() > 4:
+		_wire_labels.resize(4)
+	if _wire_labels.is_empty():
+		_wire_labels = ["Archive Bus", "Intercom Line", "Fire Door Relay"]
+	_wire_right_order.clear()
+	for i in range(_wire_labels.size()):
+		_wire_right_order.append(i)
+	# Deterministic non-trivial shuffle so wires cross visibly
+	if _wire_right_order.size() >= 3:
+		var first := _wire_right_order[0]
+		_wire_right_order.remove_at(0)
+		_wire_right_order.append(first)
+	var out: Array[Dictionary] = []
+	for l in _wire_labels:
+		out.append({"label": l})
 	return out
 
-func _build_stamp_steps(v: Dictionary) -> Array[Dictionary]:
+func _build_lie_steps(v: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var ans_d: Dictionary = v.get("answer", {})
-	for it in v.get("items", []):
-		var iid := str(it["id"])
-		var cat := str(ans_d.get(iid, ""))
-		var is_fake := cat in ["fake", "forged", "echo", "machine", "unverified", "tampered"]
-		out.append({
-			"title": "INCOMING RECORD — INSPECT PROVENANCE",
-			"body": str(it["label"]),
-			"is_fake": is_fake,
-			"success": "✕ FORGERY REJECTED! ECHO tried to rewrite this record." if is_fake else "✓ AUTHENTIC PROOF STAMPED & FILED IN CASE FILE!"
-		})
+	var kind := str(v.get("kind", ""))
+	if kind == PuzzleLogic.KIND_CLASSIFY:
+		var ans_d: Dictionary = v.get("answer", {})
+		for it in v.get("items", []):
+			var iid := str(it["id"])
+			var cat := str(ans_d.get(iid, ""))
+			var is_fake := cat in ["fake", "forged", "echo", "machine", "unverified", "tampered"]
+			out.append({
+				"title": "RECORD INSPECTION — AUTHENTIC OR FORGED?",
+				"body": str(it["label"]),
+				"is_fake": is_fake,
+				"reason": "✕ ECHO FORGERY EXPOSED! This record fails physical provenance." if is_fake else "✓ AUTHENTIC PHYSICAL PROOF! Filed into your Case File."
+			})
+	elif kind == PuzzleLogic.KIND_ROUNDS:
+		var rounds: Array = v.get("rounds", [])
+		var ans: Array = v.get("answer", [])
+		for r in range(rounds.size()):
+			var rd: Dictionary = rounds[r]
+			var cid := str(ans[r]) if r < ans.size() else ""
+			var corr_lbl := ""
+			var fake_lbl := ""
+			for op in rd.get("options", []):
+				if str(op["id"]) == cid:
+					corr_lbl = str(op["label"])
+				elif fake_lbl.is_empty():
+					fake_lbl = str(op["label"])
+			out.append({
+				"title": "ROUND %d — SPOT THE CONTRADICTION" % (r + 1),
+				"body": "%s\n\nCANDIDATE CLAIM: %s" % [str(rd.get("prompt", "")), corr_lbl],
+				"is_fake": false,
+				"reason": "✓ VERIFIED AGAINST PHYSICAL RECORD: %s" % corr_lbl
+			})
+	if out.is_empty():
+		out.append({"title": "VERIFY PHYSICAL PROOF", "body": _title_text, "is_fake": false, "reason": "✓ Physical evidence verified."})
 	return out
 
-func _build_tape_steps(v: Dictionary) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var rounds: Array = v.get("rounds", [])
-	var ans: Array = v.get("answer", [])
-	for r in range(rounds.size()):
-		var rd: Dictionary = rounds[r]
-		var correct_id := str(ans[r]) if r < ans.size() else ""
-		out.append({
-			"title": "MAGNETIC TAPE #%d — HOLD TO UNSCRAMBLE" % (r + 1),
-			"body": str(rd.get("prompt", "")),
-			"options": rd.get("options", []),
-			"correct_id": correct_id
-		})
-	return out
+func _mode_badge() -> String:
+	match _mode:
+		Mode.CCTV_SCRUBBER: return "CCTV TAPE SCRUBBER"
+		Mode.WIRE_BYPASS: return "RELAY FUSE-BOX BYPASS"
+		Mode.SPOT_THE_LIE: return "CONTRADICTION AUDIT"
+		_: return "PHYSICAL KEYPAD LOCK"
 
 func _build() -> void:
 	var vb := VBoxContainer.new()
@@ -126,353 +188,450 @@ func _build() -> void:
 	add_child(vb)
 
 	# Header
-	var top := HBoxContainer.new()
-	vb.add_child(top)
-	var mode_tag := "CIRCUIT OVERRIDE" if _mode == Mode.SIGNAL_LOCK else ("EVIDENCE SCANNER" if _mode == Mode.EVIDENCE_STAMP else "TAPE DECODER")
-	var title := Label.new()
-	title.text = "%s  •  %s" % [mode_tag, _title_text]
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-	top.add_child(title)
+	var hdr := HBoxContainer.new()
+	vb.add_child(hdr)
+	var title_lbl := Label.new()
+	title_lbl.text = "%s  •  %s" % [_mode_badge(), _title_text.to_upper()]
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.add_theme_font_size_override("font_size", 17)
+	title_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	hdr.add_child(title_lbl)
 
 	var close_btn := Button.new()
 	close_btn.text = "Close"
-	UITheme.style_button(close_btn, false, 38.0)
+	close_btn.custom_minimum_size = Vector2(78, 36)
+	UITheme.style_button(close_btn, false, 36.0)
 	close_btn.pressed.connect(func() -> void: closed.emit())
-	top.add_child(close_btn)
+	hdr.add_child(close_btn)
 
-	# Live Progress Bar
+	# Progress bar
 	var prog_row := HBoxContainer.new()
 	prog_row.add_theme_constant_override("separation", 10)
 	vb.add_child(prog_row)
-
 	_status_lbl = Label.new()
 	_status_lbl.add_theme_font_size_override("font_size", 12)
-	_status_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+	_status_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
 	prog_row.add_child(_status_lbl)
 
 	_progress_bar = ProgressBar.new()
-	_progress_bar.min_value = 0
-	_progress_bar.max_value = maxi(_steps.size(), 1)
-	_progress_bar.value = 0
-	_progress_bar.show_percentage = true
 	_progress_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_progress_bar.custom_minimum_size.y = 22
+	_progress_bar.custom_minimum_size = Vector2(0, 18)
+	_progress_bar.max_value = maxf(1.0, float(_steps.size()))
+	_progress_bar.value = 0.0
 	prog_row.add_child(_progress_bar)
 
-	# Case File Hint Strip
+	# Optional Case File Clue sticky strip (so the player ALWAYS knows what clue to use!)
 	if not _clues.is_empty():
-		var clue_card := PanelContainer.new()
-		clue_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
-		vb.add_child(clue_card)
-		var cl_lbl := Label.new()
-		cl_lbl.text = "CASE NOTE: " + str(_clues[_clues.size() - 1])
-		cl_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cl_lbl.add_theme_font_size_override("font_size", 12)
-		cl_lbl.add_theme_color_override("font_color", UITheme.COL_MUTED)
-		clue_card.add_child(cl_lbl)
+		var clue_pill := PanelContainer.new()
+		clue_pill.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, false))
+		vb.add_child(clue_pill)
+		var cl := Label.new()
+		cl.text = "CASE FILE CLUE:  %s" % _clues[_clues.size() - 1]
+		cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cl.add_theme_font_size_override("font_size", 12)
+		cl.add_theme_color_override("font_color", Color(0.96, 0.86, 0.56))
+		clue_pill.add_child(cl)
 
-	# Live ECHO Interference Alert Banner (appears mid-task to keep tension high!)
-	_echo_alert_box = PanelContainer.new()
-	_echo_alert_box.visible = false
-	var est := StyleBoxFlat.new()
-	est.bg_color = Color(0.42, 0.05, 0.06, 0.96)
-	est.border_color = Color(1.0, 0.28, 0.28, 1.0)
-	est.set_border_width_all(2)
-	est.set_corner_radius_all(8)
-	est.content_margin_left = 14
-	est.content_margin_right = 14
-	est.content_margin_top = 8
-	est.content_margin_bottom = 8
-	_echo_alert_box.add_theme_stylebox_override("panel", est)
-	vb.add_child(_echo_alert_box)
+	# Interactive Stage Panel
+	var stage := PanelContainer.new()
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.055, 0.07, 0.96)
+	st.border_color = Color(0.24, 0.28, 0.34)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(8)
+	st.set_content_margin_all(14)
+	stage.add_theme_stylebox_override("panel", st)
+	vb.add_child(stage)
 
-	var erow := HBoxContainer.new()
-	erow.add_theme_constant_override("separation", 12)
-	_echo_alert_box.add_child(erow)
-	var elbl := Label.new()
-	elbl.text = "⚠ ECHO INTERFERENCE! The AI is jamming the lock — purge it now!"
-	elbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	elbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	elbl.add_theme_font_size_override("font_size", 13)
-	elbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
-	erow.add_child(elbl)
-	var purge_btn := Button.new()
-	purge_btn.text = "⚡ BLOCK ECHO"
-	UITheme.style_button(purge_btn, true, 40.0)
-	purge_btn.pressed.connect(_on_purge_echo)
-	erow.add_child(purge_btn)
+	_body_box = VBoxContainer.new()
+	_body_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_body_box.add_theme_constant_override("separation", 12)
+	stage.add_child(_body_box)
 
-	# Active Stage Card
-	var stage_card := PanelContainer.new()
-	stage_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage_card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, false))
-	vb.add_child(stage_card)
-
-	var svb := VBoxContainer.new()
-	svb.alignment = BoxContainer.ALIGNMENT_CENTER
-	svb.add_theme_constant_override("separation", 14)
-	stage_card.add_child(svb)
-
-	_card_title_lbl = Label.new()
-	_card_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_card_title_lbl.add_theme_font_size_override("font_size", 12)
-	_card_title_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-	svb.add_child(_card_title_lbl)
-
-	_card_body_lbl = Label.new()
-	_card_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_card_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_card_body_lbl.add_theme_font_size_override("font_size", 18)
-	_card_body_lbl.add_theme_color_override("font_color", UITheme.COL_TEXT)
-	svb.add_child(_card_body_lbl)
-
-	# Mode-specific interactive widget
 	match _mode:
-		Mode.SIGNAL_LOCK:
-			_build_signal_lock_ui(svb)
-		Mode.EVIDENCE_STAMP:
-			_build_stamp_ui(svb)
-		Mode.TAPE_DECODE:
-			_build_tape_ui(svb)
+		Mode.KEYPAD_CRACKER: _build_keypad_ui(_body_box)
+		Mode.CCTV_SCRUBBER: _build_scrubber_ui(_body_box)
+		Mode.SPOT_THE_LIE: _build_lie_ui(_body_box)
+		Mode.WIRE_BYPASS: _build_wire_ui(_body_box)
 
 	_insight_lbl = Label.new()
 	_insight_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_insight_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_insight_lbl.add_theme_font_size_override("font_size", 13)
-	_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+	_insight_lbl.add_theme_color_override("font_color", Color(0.86, 0.88, 0.92))
 	vb.add_child(_insight_lbl)
 
 	_finish_btn = Button.new()
-	_finish_btn.text = "✓  TASK COMPLETE — UNLOCK DOOR  ▶"
+	_finish_btn.text = "✓  TASK COMPLETE — UNLOCK DOOR ▶"
+	_finish_btn.custom_minimum_size = Vector2(0, 50)
 	_finish_btn.visible = false
-	UITheme.style_button(_finish_btn, true, 48.0)
+	UITheme.style_button(_finish_btn, true, 50.0)
 	_finish_btn.pressed.connect(func() -> void: completed.emit())
 	vb.add_child(_finish_btn)
 
-func _build_signal_lock_ui(parent: VBoxContainer) -> void:
-	_lock_bar_track = Control.new()
-	_lock_bar_track.custom_minimum_size = Vector2(560, 44)
-	_lock_bar_track.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	parent.add_child(_lock_bar_track)
+# ==============================================================================
+# MODE 1: PHYSICAL KEYPAD / WALL PLATE CRACKER
+# ==============================================================================
+func _build_keypad_ui(parent: VBoxContainer) -> void:
+	var prompt := Label.new()
+	prompt.text = "PRESS THE PHYSICAL PLATES IN THE EXACT ORDER PROVED BY YOUR CLUES"
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.add_theme_font_size_override("font_size", 12)
+	prompt.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	parent.add_child(prompt)
 
-	var bg := ColorRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.08, 0.09, 0.12, 1.0)
-	_lock_bar_track.add_child(bg)
+	var slots_row := HBoxContainer.new()
+	slots_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	slots_row.add_theme_constant_override("separation", 14)
+	parent.add_child(slots_row)
+	_keypad_slots.clear()
+	for i in range(_steps.size()):
+		var slot_box := PanelContainer.new()
+		slot_box.custom_minimum_size = Vector2(150, 48)
+		slot_box.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+		slots_row.add_child(slot_box)
+		var sl := Label.new()
+		sl.text = "SLOT %d:  [ ___ ]" % (i + 1)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sl.add_theme_font_size_override("font_size", 13)
+		sl.add_theme_color_override("font_color", UITheme.COL_TEXT)
+		slot_box.add_child(sl)
+		_keypad_slots.append(sl)
 
-	_lock_zone_rect = ColorRect.new()
-	_lock_zone_rect.color = Color(0.18, 0.68, 0.36, 0.72)
-	_lock_bar_track.add_child(_lock_zone_rect)
+	var btn_grid := GridContainer.new()
+	btn_grid.columns = 2 if _keypad_items.size() >= 4 else 1
+	btn_grid.add_theme_constant_override("h_separation", 12)
+	btn_grid.add_theme_constant_override("v_separation", 10)
+	parent.add_child(btn_grid)
+	_keypad_btns.clear()
+	for it in _keypad_items:
+		var iid := str(it["id"])
+		var ilbl := str(it["label"])
+		var b := Button.new()
+		b.text = "▸  %s" % ilbl
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(260, 50)
+		UITheme.style_button(b, false, 50.0)
+		b.pressed.connect(func() -> void: _on_keypad_pressed(iid, ilbl, b))
+		btn_grid.add_child(b)
+		_keypad_btns.append(b)
 
-	_lock_needle_rect = ColorRect.new()
-	_lock_needle_rect.color = Color(1.0, 0.95, 0.90, 1.0)
-	_lock_bar_track.add_child(_lock_needle_rect)
+func _on_keypad_pressed(iid: String, ilbl: String, btn: Button) -> void:
+	if _task_done or _step_idx >= _steps.size():
+		return
+	var expected_id := str(_steps[_step_idx]["id"])
+	if iid == expected_id:
+		AudioEngine.play_sfx("ui_click", -2.0)
+		SettingsManager.trigger_haptic(20)
+		btn.disabled = true
+		btn.text = "✓  %s  [LOCKED]" % ilbl
+		if _step_idx < _keypad_slots.size():
+			_keypad_slots[_step_idx].text = "✓  %s" % ilbl.left(18)
+			_keypad_slots[_step_idx].add_theme_color_override("font_color", UITheme.COL_OK)
+		_insight_lbl.text = "✓ BOLT %d RETRACTED! (%s)" % [_step_idx + 1, ilbl]
+		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+		_step_idx += 1
+		_check_complete()
+	else:
+		_mistakes += 1
+		AudioEngine.play_sfx("glitch_hit", -5.0)
+		SettingsManager.trigger_haptic(35)
+		_insight_lbl.text = "✕ WRONG PLATE — Hint: Look for \"%s\" next!" % str(_steps[_step_idx]["label"])
+		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
 
-	_lock_btn = Button.new()
-	_lock_btn.text = "⚡  TAP WHEN NEEDLE IS IN GREEN ZONE"
-	_lock_btn.custom_minimum_size = Vector2(440, 52)
-	_lock_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UITheme.style_button(_lock_btn, true, 52.0)
-	_lock_btn.pressed.connect(_on_signal_lock_tap)
-	parent.add_child(_lock_btn)
+# ==============================================================================
+# MODE 2: INTERACTIVE CCTV SECURITY TAPE SCRUBBER
+# ==============================================================================
+func _build_scrubber_ui(parent: VBoxContainer) -> void:
+	_scrub_canvas = _ScrubFrameCanvas.new()
+	_scrub_canvas.custom_minimum_size = Vector2(560, 175)
+	_scrub_canvas.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(_scrub_canvas)
 
-func _build_stamp_ui(parent: VBoxContainer) -> void:
+	_scrub_time_lbl = Label.new()
+	_scrub_time_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_scrub_time_lbl.add_theme_font_size_override("font_size", 13)
+	_scrub_time_lbl.add_theme_color_override("font_color", Color(0.74, 0.90, 0.98))
+	parent.add_child(_scrub_time_lbl)
+
+	_scrub_slider = HSlider.new()
+	_scrub_slider.min_value = 0.0
+	_scrub_slider.max_value = 1.0
+	_scrub_slider.step = 0.005
+	_scrub_slider.value = 0.05
+	_scrub_slider.custom_minimum_size = Vector2(540, 34)
+	_scrub_slider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_scrub_slider.value_changed.connect(_on_scrub_changed)
+	parent.add_child(_scrub_slider)
+
+	_scrub_mark_btn = Button.new()
+	_scrub_mark_btn.text = "⚑  MARK TAMPERED FRAME"
+	_scrub_mark_btn.custom_minimum_size = Vector2(360, 50)
+	_scrub_mark_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UITheme.style_button(_scrub_mark_btn, true, 50.0)
+	_scrub_mark_btn.pressed.connect(_on_scrub_mark_pressed)
+	parent.add_child(_scrub_mark_btn)
+
+func _on_scrub_changed(val: float) -> void:
+	if not is_instance_valid(_scrub_canvas) or _step_idx >= _steps.size():
+		return
+	var tgt := float(_steps[_step_idx]["target"])
+	var dist := absf(val - tgt)
+	_scrub_canvas.scrub_pos = val
+	_scrub_canvas.target_pos = tgt
+	_scrub_canvas.caption = str(_steps[_step_idx]["caption"])
+	_scrub_canvas.queue_redraw()
+	var sec := val * 10.0
+	if dist <= 0.085:
+		_scrub_time_lbl.text = "03:17:%05.2f  —  ⚠ RED SPLICE DETECTED! TAP MARK BELOW!" % sec
+		_scrub_time_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	else:
+		_scrub_time_lbl.text = "03:17:%05.2f  —  Drag slider to find the red glitch frame..." % sec
+		_scrub_time_lbl.add_theme_color_override("font_color", Color(0.74, 0.90, 0.98))
+
+func _on_scrub_mark_pressed() -> void:
+	if _task_done or _step_idx >= _steps.size():
+		return
+	var tgt := float(_steps[_step_idx]["target"])
+	if absf(_scrub_slider.value - tgt) <= 0.095:
+		AudioEngine.play_sfx("ui_click", -2.0)
+		SettingsManager.trigger_haptic(24)
+		_insight_lbl.text = "✓ ECHO SPLICE LOGGED! (%s)" % str(_steps[_step_idx]["label"])
+		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+		_step_idx += 1
+		_check_complete()
+		if not _task_done:
+			_on_scrub_changed(_scrub_slider.value)
+	else:
+		_mistakes += 1
+		AudioEngine.play_sfx("glitch_hit", -5.0)
+		SettingsManager.trigger_haptic(30)
+		var dir := "RIGHT ▶" if _scrub_slider.value < tgt else "◀ LEFT"
+		_insight_lbl.text = "No splice here — scrub %s until the screen flashes red!" % dir
+		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+
+# ==============================================================================
+# MODE 3: SIDE-BY-SIDE CONTRADICTION CONFRONTATION ("SPOT THE LIE")
+# ==============================================================================
+func _build_lie_ui(parent: VBoxContainer) -> void:
+	_lie_title_lbl = Label.new()
+	_lie_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lie_title_lbl.add_theme_font_size_override("font_size", 13)
+	_lie_title_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	parent.add_child(_lie_title_lbl)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(600, 120)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	card.add_theme_stylebox_override("panel", UITheme.make_hud_pill_style(false, true))
+	parent.add_child(card)
+	_lie_body_lbl = Label.new()
+	_lie_body_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lie_body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lie_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lie_body_lbl.add_theme_font_size_override("font_size", 16)
+	_lie_body_lbl.add_theme_color_override("font_color", Color(0.98, 0.96, 0.90))
+	card.add_child(_lie_body_lbl)
+
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 18)
 	parent.add_child(row)
 
-	_stamp_real_btn = Button.new()
-	_stamp_real_btn.text = "✓  STAMP AUTHENTIC"
-	_stamp_real_btn.custom_minimum_size = Vector2(260, 54)
-	UITheme.style_button(_stamp_real_btn, false, 54.0)
-	_stamp_real_btn.pressed.connect(func() -> void: _on_stamp_choice(false))
-	row.add_child(_stamp_real_btn)
+	_lie_real_btn = Button.new()
+	_lie_real_btn.text = "✓  AUTHENTIC PROOF"
+	_lie_real_btn.custom_minimum_size = Vector2(265, 56)
+	UITheme.style_button(_lie_real_btn, false, 56.0)
+	_lie_real_btn.pressed.connect(func() -> void: _on_lie_judge(false))
+	row.add_child(_lie_real_btn)
 
-	_stamp_fake_btn = Button.new()
-	_stamp_fake_btn.text = "✕  REJECT ECHO FAKE"
-	_stamp_fake_btn.custom_minimum_size = Vector2(260, 54)
-	UITheme.style_button(_stamp_fake_btn, true, 54.0)
-	_stamp_fake_btn.pressed.connect(func() -> void: _on_stamp_choice(true))
-	row.add_child(_stamp_fake_btn)
+	_lie_fake_btn = Button.new()
+	_lie_fake_btn.text = "✕  EXPOSE ECHO LIE"
+	_lie_fake_btn.custom_minimum_size = Vector2(265, 56)
+	UITheme.style_button(_lie_fake_btn, true, 56.0)
+	_lie_fake_btn.pressed.connect(func() -> void: _on_lie_judge(true))
+	row.add_child(_lie_fake_btn)
 
-func _build_tape_ui(parent: VBoxContainer) -> void:
-	_decode_bar = ProgressBar.new()
-	_decode_bar.min_value = 0.0
-	_decode_bar.max_value = 1.0
-	_decode_bar.value = 0.0
-	_decode_bar.custom_minimum_size = Vector2(480, 22)
-	_decode_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	parent.add_child(_decode_bar)
-
-	_hold_btn = Button.new()
-	_hold_btn.text = "▶  HOLD TO DECODE WITNESS TAPE"
-	_hold_btn.custom_minimum_size = Vector2(400, 50)
-	_hold_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UITheme.style_button(_hold_btn, true, 50.0)
-	_hold_btn.button_down.connect(func() -> void: _hold_decoding = true)
-	_hold_btn.button_up.connect(func() -> void: _hold_decoding = false)
-	parent.add_child(_hold_btn)
-
-	_confirm_row = VBoxContainer.new()
-	_confirm_row.add_theme_constant_override("separation", 8)
-	_confirm_row.visible = false
-	parent.add_child(_confirm_row)
-
-func _process(delta: float) -> void:
-	if _task_done or _echo_alert_active:
+func _on_lie_judge(claimed_fake: bool) -> void:
+	if _task_done or _step_idx >= _steps.size():
 		return
-	if _mode == Mode.SIGNAL_LOCK and is_instance_valid(_lock_bar_track):
-		_needle_pos += delta * _needle_speed * _needle_dir
-		if _needle_pos >= 1.0:
-			_needle_pos = 1.0
-			_needle_dir = -1.0
-		elif _needle_pos <= 0.0:
-			_needle_pos = 0.0
-			_needle_dir = 1.0
-		var w := _lock_bar_track.size.x if _lock_bar_track.size.x > 10.0 else 560.0
-		var h := _lock_bar_track.size.y if _lock_bar_track.size.y > 10.0 else 44.0
-		_lock_zone_rect.position = Vector2(_zone_min * w, 0.0)
-		_lock_zone_rect.size = Vector2((_zone_max - _zone_min) * w, h)
-		_lock_needle_rect.position = Vector2(clampf(_needle_pos * w - 5.0, 0.0, w - 10.0), 0.0)
-		_lock_needle_rect.size = Vector2(10.0, h)
-	elif _mode == Mode.TAPE_DECODE and _hold_decoding and _decode_progress < 1.0:
-		_decode_progress = minf(1.0, _decode_progress + delta * 1.15)
-		_decode_bar.value = _decode_progress
-		if _decode_progress >= 1.0:
-			_hold_decoding = false
-			_reveal_tape_options()
-
-func _load_current_step() -> void:
-	_status_lbl.text = "STEP %d / %d" % [mini(_step_idx + 1, _steps.size()), _steps.size()]
-	_progress_bar.value = _step_idx
-	if _step_idx >= _steps.size():
-		_finish_all()
-		return
-	var st: Dictionary = _steps[_step_idx]
-	_card_title_lbl.text = str(st.get("title", ""))
-	_card_body_lbl.text = str(st.get("body", ""))
-
-	# Trigger one exciting ECHO interference moment mid-task!
-	if not _echo_triggered and _step_idx == 1 and _steps.size() >= 2:
-		_echo_triggered = true
-		_echo_alert_active = true
-		_echo_alert_box.visible = true
-		AudioEngine.play_sfx("mirror_glitch", -4.0)
+	var stp: Dictionary = _steps[_step_idx]
+	if claimed_fake == bool(stp.get("is_fake", false)):
+		AudioEngine.play_sfx("ui_click", -2.0)
+		SettingsManager.trigger_haptic(22)
+		_insight_lbl.text = str(stp.get("reason", "✓ Verified!"))
+		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
+		_step_idx += 1
+		_check_complete()
+		if not _task_done:
+			_refresh_mode_ui()
+	else:
+		_mistakes += 1
+		AudioEngine.play_sfx("glitch_hit", -5.0)
 		SettingsManager.trigger_haptic(35)
+		_insight_lbl.text = "✕ Look closer — %s" % ("ECHO forged this one! Tap EXPOSE ECHO LIE." if bool(stp.get("is_fake", false)) else "This one is real physical proof! Tap AUTHENTIC PROOF.")
 		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-		_insight_lbl.text = "ECHO is trying to stop you — tap BLOCK ECHO above!"
+
+# ==============================================================================
+# MODE 4: INTERACTIVE RELAY FUSE-BOX WIRE PATCHING
+# ==============================================================================
+func _build_wire_ui(parent: VBoxContainer) -> void:
+	var tip := Label.new()
+	tip.text = "TAP A LEFT POWER TERMINAL, THEN TAP ITS MATCHING RIGHT SOCKET TO BYPASS ECHO"
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_font_size_override("font_size", 12)
+	tip.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	parent.add_child(tip)
+
+	var hbox := HBoxContainer.new()
+	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	hbox.add_theme_constant_override("separation", 8)
+	parent.add_child(hbox)
+
+	var left_col := VBoxContainer.new()
+	left_col.add_theme_constant_override("separation", 10)
+	hbox.add_child(left_col)
+
+	_wire_canvas = _WireBoardCanvas.new()
+	_wire_canvas.custom_minimum_size = Vector2(180, maxf(160.0, float(_wire_labels.size()) * 58.0))
+	hbox.add_child(_wire_canvas)
+
+	var right_col := VBoxContainer.new()
+	right_col.add_theme_constant_override("separation", 10)
+	hbox.add_child(right_col)
+
+	_wire_left_btns.clear()
+	_wire_right_btns.clear()
+	for i in range(_wire_labels.size()):
+		var lb := Button.new()
+		lb.text = "%d. %s  ●" % [i + 1, _wire_labels[i].left(20)]
+		lb.custom_minimum_size = Vector2(225, 48)
+		UITheme.style_button(lb, false, 48.0)
+		var idx_l := i
+		lb.pressed.connect(func() -> void: _on_wire_left(idx_l))
+		left_col.add_child(lb)
+		_wire_left_btns.append(lb)
+
+		var target_idx := _wire_right_order[i]
+		var rb := Button.new()
+		rb.text = "●  SOCKET #%d (%s)" % [target_idx + 1, _wire_labels[target_idx].left(12)]
+		rb.custom_minimum_size = Vector2(225, 48)
+		UITheme.style_button(rb, false, 48.0)
+		var idx_r := i
+		rb.pressed.connect(func() -> void: _on_wire_right(idx_r, target_idx))
+		right_col.add_child(rb)
+		_wire_right_btns.append(rb)
+
+func _on_wire_left(idx: int) -> void:
+	if _task_done or _wire_left_btns[idx].disabled:
 		return
+	_wire_selected_left = idx
+	AudioEngine.play_sfx("ui_click", -5.0)
+	_insight_lbl.text = "Selected wire #%d (%s) — now tap SOCKET #%d on the right!" % [idx + 1, _wire_labels[idx], idx + 1]
+	_insight_lbl.add_theme_color_override("font_color", Color(0.95, 0.85, 0.50))
 
-	match _mode:
-		Mode.SIGNAL_LOCK:
-			_needle_speed = 0.95 + float(_step_idx) * 0.16
-			_zone_min = 0.28 if _step_idx == 0 else (0.32 if _step_idx == 1 else 0.35)
-			_zone_max = 1.0 - _zone_min
-			_insight_lbl.text = "Time your tap when the white needle crosses the glowing green zone!"
-		Mode.EVIDENCE_STAMP:
-			_insight_lbl.text = "Look for red [ECHO] tags or missing serials — stamp AUTHENTIC or REJECT."
-		Mode.TAPE_DECODE:
-			_decode_progress = 0.0
-			_decode_bar.value = 0.0
-			_hold_btn.visible = true
-			_confirm_row.visible = false
-			_insight_lbl.text = "Press and hold the button to unscramble the magnetic witness tape."
-
-func _on_purge_echo() -> void:
-	_echo_alert_active = false
-	_echo_blocked = true
-	_echo_alert_box.visible = false
-	AudioEngine.play_sfx("vote_chime", -4.0)
-	SettingsManager.trigger_haptic(25)
-	_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
-	_insight_lbl.text = "⚡ ECHO BLOCKED! The circuit is yours — keep going!"
-
-func _on_signal_lock_tap() -> void:
-	if _task_done or _echo_alert_active:
+func _on_wire_right(slot_row: int, target_idx: int) -> void:
+	if _task_done or _wire_selected_left == -1:
+		_insight_lbl.text = "First tap a glowing wire terminal on the LEFT side!"
 		return
-	if _needle_pos >= _zone_min and _needle_pos <= _zone_max:
-		SettingsManager.trigger_haptic(28)
-		AudioEngine.play_sfx("phone_pickup", -2.0)
+	if _wire_selected_left == target_idx:
+		AudioEngine.play_sfx("ui_click", -2.0)
+		SettingsManager.trigger_haptic(24)
+		_wire_pairs.append(Vector2i(_wire_selected_left, slot_row))
+		_wire_left_btns[_wire_selected_left].disabled = true
+		_wire_right_btns[slot_row].disabled = true
+		_wire_canvas.total_rows = _wire_labels.size()
+		_wire_canvas.pairs = _wire_pairs.duplicate()
+		_wire_canvas.queue_redraw()
+		_insight_lbl.text = "⚡ CIRCUIT #%d BRIDGED OUTSIDE ECHO CONTROL!" % (target_idx + 1)
 		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
-		_insight_lbl.text = str(_steps[_step_idx].get("success", "✓ Locked!"))
+		_wire_selected_left = -1
 		_step_idx += 1
-		_load_current_step()
+		_check_complete()
 	else:
 		_mistakes += 1
-		AudioEngine.play_sfx("door_locked", -5.0)
-		SettingsManager.trigger_haptic(15)
+		AudioEngine.play_sfx("glitch_hit", -5.0)
+		SettingsManager.trigger_haptic(32)
+		_insight_lbl.text = "✕ Short circuit! Wire #%d connects to SOCKET #%d." % [_wire_selected_left + 1, _wire_selected_left + 1]
 		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-		_insight_lbl.text = "Close! Wait for the white needle inside the green zone and tap again."
 
-func _on_stamp_choice(chose_fake: bool) -> void:
-	if _task_done or _echo_alert_active:
-		return
-	var st: Dictionary = _steps[_step_idx]
-	var is_fake := bool(st.get("is_fake", false))
-	if chose_fake == is_fake:
-		SettingsManager.trigger_haptic(28)
-		AudioEngine.play_sfx("phone_pickup", -2.0)
-		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
-		_insight_lbl.text = str(st.get("success", "✓ Verified!"))
-		_step_idx += 1
-		_load_current_step()
+# ==============================================================================
+# SHARED PROGRESS & COMPLETION
+# ==============================================================================
+func _refresh_mode_ui() -> void:
+	_progress_bar.value = float(_step_idx)
+	_status_lbl.text = "STEP %d / %d" % [mini(_step_idx + 1, _steps.size()), _steps.size()]
+	if _mode == Mode.CCTV_SCRUBBER and _step_idx < _steps.size():
+		_on_scrub_changed(_scrub_slider.value)
+	elif _mode == Mode.SPOT_THE_LIE and _step_idx < _steps.size():
+		var stp: Dictionary = _steps[_step_idx]
+		_lie_title_lbl.text = str(stp.get("title", "AUDIT"))
+		_lie_body_lbl.text = str(stp.get("body", ""))
+		_insight_lbl.text = "Compare against your Case File clues and pass judgment."
+	elif _mode == Mode.KEYPAD_CRACKER:
+		_insight_lbl.text = "Tap the first physical plate in order."
+	elif _mode == Mode.WIRE_BYPASS:
+		_insight_lbl.text = "Tap a left power terminal, then tap its matching socket on the right."
+
+func _check_complete() -> void:
+	_progress_bar.value = float(_step_idx)
+	if _step_idx >= _steps.size():
+		_task_done = true
+		_status_lbl.text = "COMPLETED (%d / %d)" % [_steps.size(), _steps.size()]
+		var rank := "★ FLAWLESS DETECTIVE" if _mistakes == 0 else "⚡ ECHO OUTSMARTED"
+		_insight_lbl.text = "%s  —  THE NEXT DOOR IS NOW UNLOCKED!" % rank
+		_insight_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.44))
+		_finish_btn.visible = true
+		if is_instance_valid(_scrub_mark_btn):
+			_scrub_mark_btn.visible = false
+		if is_instance_valid(_lie_real_btn):
+			_lie_real_btn.disabled = true
+			_lie_fake_btn.disabled = true
 	else:
-		_mistakes += 1
-		AudioEngine.play_sfx("door_locked", -5.0)
-		_insight_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-		_insight_lbl.text = "Look closer! " + ("That record carries an ECHO forgery tag — tap REJECT ECHO FAKE!" if is_fake else "That record has a real physical stamp — tap STAMP AUTHENTIC!")
+		_status_lbl.text = "STEP %d / %d" % [_step_idx + 1, _steps.size()]
 
-func _reveal_tape_options() -> void:
-	AudioEngine.play_sfx("clock_tick", -3.0)
-	SettingsManager.trigger_haptic(22)
-	_hold_btn.visible = false
-	_confirm_row.visible = true
-	for c in _confirm_row.get_children():
-		c.queue_free()
-	var st: Dictionary = _steps[_step_idx]
-	var correct_id := str(st.get("correct_id", ""))
-	_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
-	_insight_lbl.text = "Tape unscrambled! Confirm the true fact below:"
-	for opt in st.get("options", []):
-		var oid := str(opt["id"])
-		var b := Button.new()
-		b.text = str(opt["label"])
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		UITheme.style_button(b, false, 44.0)
-		b.pressed.connect(func() -> void:
-			if oid == correct_id:
-				AudioEngine.play_sfx("phone_pickup", -2.0)
-				SettingsManager.trigger_haptic(25)
-				_step_idx += 1
-				_load_current_step()
-			else:
-				_mistakes += 1
-				AudioEngine.play_sfx("door_locked", -5.0)
-				_insight_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
-				_insight_lbl.text = "That sounds like ECHO's cover story — try the physical truth!"
-		)
-		_confirm_row.add_child(b)
 
-func _finish_all() -> void:
-	_task_done = true
-	_progress_bar.value = _steps.size()
-	AudioEngine.play_sfx("vote_chime", -1.0)
-	SettingsManager.trigger_haptic(40)
-	var rank := "★ FLAWLESS DETECTIVE" if _mistakes == 0 else "⚡ ECHO OUTSMARTED"
-	var bonus := "  •  INTERFERENCE PURGED!" if _echo_blocked else ""
-	_card_title_lbl.text = rank + bonus
-	_card_body_lbl.text = "OVERRIDE COMPLETE — THE NEXT DOOR IS UNLOCKED"
-	if is_instance_valid(_lock_btn):
-		_lock_btn.visible = false
-	if is_instance_valid(_stamp_real_btn):
-		_stamp_real_btn.visible = false
-		_stamp_fake_btn.visible = false
-	if is_instance_valid(_hold_btn):
-		_hold_btn.visible = false
-		_confirm_row.visible = false
-	_insight_lbl.add_theme_color_override("font_color", UITheme.COL_OK)
-	_insight_lbl.text = "Tap below to claim your discovery and step into the next Echo."
-	_finish_btn.visible = true
+class _ScrubFrameCanvas extends Control:
+	var scrub_pos: float = 0.05
+	var target_pos: float = 0.5
+	var caption: String = ""
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var font := ThemeDB.fallback_font
+		var near := absf(scrub_pos - target_pos) <= 0.095
+		draw_rect(Rect2(0, 0, w, h), Color(0.14, 0.04, 0.05) if near else Color(0.03, 0.05, 0.07), true)
+		# Surveillance room silhouette moving smoothly with scrub_pos
+		draw_rect(Rect2(26, 28, w - 52, h - 54), Color(0.10, 0.14, 0.17), true)
+		var fig_x := lerpf(70.0, w - 70.0, scrub_pos)
+		draw_circle(Vector2(fig_x, h * 0.45), 14.0, Color(0.03, 0.04, 0.05))
+		draw_rect(Rect2(fig_x - 16, h * 0.45 + 14, 32, 46), Color(0.04, 0.05, 0.06), true)
+		if near:
+			draw_rect(Rect2(0, h * 0.34, w, 24), Color(0.95, 0.14, 0.14, 0.55), true)
+			draw_string(font, Vector2(w * 0.24, h * 0.45), "!! ECHO SPLICE CUT DETECTED !!", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.94, 0.94))
+		for y in range(0, int(h), 4):
+			draw_line(Vector2(0, y), Vector2(w, y), Color(0.0, 0.0, 0.0, 0.22), 1.0)
+		draw_string(font, Vector2(12, 20), "CCTV PLAYBACK  //  %s" % caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.86, 0.94, 1.0))
+		draw_rect(Rect2(0, 0, w, h), Color(0.95, 0.20, 0.18) if near else Color(0.28, 0.36, 0.42), false, 2.0)
+
+
+class _WireBoardCanvas extends Control:
+	var total_rows: int = 3
+	var pairs: Array[Vector2i] = []
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.04, 0.05), true)
+		var cols := [Color(0.95, 0.72, 0.22), Color(0.32, 0.88, 0.58), Color(0.45, 0.78, 0.98), Color(0.94, 0.42, 0.42)]
+		var step_y := h / maxf(1.0, float(total_rows))
+		for p in pairs:
+			var y1 := (float(p.x) + 0.5) * step_y
+			var y2 := (float(p.y) + 0.5) * step_y
+			var col: Color = cols[p.x % cols.size()]
+			draw_line(Vector2(4, y1), Vector2(w - 4, y2), col, 5.0, true)
+			draw_circle(Vector2(8, y1), 6.0, col)
+			draw_circle(Vector2(w - 8, y2), 6.0, col)
