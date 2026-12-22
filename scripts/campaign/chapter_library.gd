@@ -141,8 +141,8 @@ static func _lap01() -> Dictionary:
 			["A {plate_A}", [-0.9, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]], ["B {plate_B}", [0.0, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]], ["C {plate_C}", [0.9, 1.84, -3.76], 0.0, 0.32, [0.98, 0.93, 0.78]]],
 		"interactables": [
 			_it("phone", "Steel Table Telephone", "ANSWER TELEPHONE", [1.4, 0.98, 0.6], [0.36, 0.16, 0.28], [0.05, 0.05, 0.06], "read", {"ringing": true, "stages": [
-				_stage([["IRIS", "Do not trust the first thing that calls you by name."], ["ECHO", "You agreed to return. Confirm your identity."], ["IRIS", "The plates by the hatch will open the archive room. Check the paper register before you obey."]], ["phone_answered"],
-					{"journal": "Telephone voice (IRIS) told me to press the plates {phone_order}."})],
+				_stage([["ECHO", "To release the hatch, press the plates {phone_order}."], ["IRIS", "Wait. Someone wrote the maintenance instructions in the register. Check the page before you touch the plates."]], ["phone_answered"],
+					{"journal": "ECHO told me to press {phone_order}. Iris told me to check the paper register."})],
 				"repeat": [["THOUGHT", "Only a dial tone now."]]}),
 			_it("register", "Paper Register", "READ REGISTER", [2.9, 1.15, -2.2], [0.5, 0.06, 0.4], [0.85, 0.82, 0.7], "read", {"stages": [
 				_stage([["REGISTER", "\"Plate order follows ascending embossed notch count.\""], ["THOUGHT", "The last signature line is dated yesterday. It is my handwriting."]], ["register_verified"],

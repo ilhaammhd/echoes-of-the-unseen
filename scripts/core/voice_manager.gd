@@ -10,7 +10,7 @@ extends Node
 ## every phone, radio, intercom, and speaker always answers back cleanly offline.
 
 const MANIFEST_PATH := "res://assets/audio/voices/voice_manifest.json"
-const SPOKEN_SPEAKERS: Array[String] = ["VOICE", "RADIO", "ECHO", "IRIS", "MARA", "VALE"]
+const SPOKEN_SPEAKERS: Array[String] = ["VOICE", "RADIO", "ECHO", "IRIS", "MARA", "VALE", "RECORDED VOICE", "ARCHIVIST", "NIGHT GUARD", "INTAKE CLERK"]
 
 signal voice_finished
 

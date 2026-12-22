@@ -203,6 +203,16 @@ func _queue_lines(lines: Array) -> void:
 	if not formatted.is_empty():
 		hud.play_dialogue_sequence(formatted)
 
+func _play_discovery(lines: Array, evidence_id: String) -> void:
+	var tape: Dictionary = preload("res://scripts/campaign/witness_tapes.gd").ENTRIES.get(evidence_id, {})
+	if tape.is_empty():
+		_queue_lines(lines)
+		return
+	var sequence := [[tape["speaker"], tape["line"]]]
+	sequence.append_array(lines)
+	_queue_lines(sequence)
+	hud.show_coach_tip("Tape recovered · %s · Replay in Case File" % tape["title"], false)
+
 func get_current_objective() -> String:
 	for pair in _chapter_def.get("objectives", []):
 		var flag := str(pair[0])
@@ -321,7 +331,7 @@ func _handle_read(it: Dictionary) -> void:
 		var jtxt := str(st.get("journal", "")).format(_context)
 		if not jtxt.is_empty():
 			state.add_journal(jtxt)
-		_queue_lines(st.get("lines", []))
+		_play_discovery(st.get("lines", []), ev_id)
 		played = true
 		break
 	if not played:
@@ -378,7 +388,7 @@ func _on_puzzle_submitted(modal: PuzzleModal, pid: String, sub: Variant) -> void
 			state.add_journal(jtxt)
 		_close_modal()
 		hud.show_coach_tip("✓ DECEPTION CAUGHT! You verified the physical proof — follow the red beacon.", false)
-		_queue_lines(rew.get("lines", [["THOUGHT", "Verified."]]))
+		_play_discovery(rew.get("lines", [["THOUGHT", "Verified."]]), ev_id)
 		_refresh_hud()
 		_persist()
 	else:

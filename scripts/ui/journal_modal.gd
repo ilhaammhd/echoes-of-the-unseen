@@ -42,6 +42,27 @@ func setup(state: CampaignState, current_objective: String) -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(tabs)
 
+	var tapes := ScrollContainer.new()
+	tapes.name = "Recordings (%d of 5)" % state.fragment_count()
+	tabs.add_child(tapes)
+	var library := VBoxContainer.new()
+	library.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	library.add_theme_constant_override("separation", 10)
+	tapes.add_child(library)
+	for tape_id in ChapterLibrary.FRAGMENTS:
+		var tape: Dictionary = preload("res://scripts/campaign/witness_tapes.gd").ENTRIES[tape_id]
+		var play := Button.new()
+		play.disabled = not state.has_evidence(tape_id)
+		play.text = "Tape %s  ·  Unrecovered" % tape_id.right(1) if play.disabled else "▶  Tape %s  ·  %s" % [tape_id.right(1), tape["title"]]
+		UITheme.style_button(play, false, 34)
+		library.add_child(play)
+		if not play.disabled:
+			var transcript := Label.new()
+			transcript.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			transcript.text = "%s  ·  %s" % [tape["speaker"], tape["line"]]
+			library.add_child(transcript)
+			play.pressed.connect(func() -> void: VoiceManager.speak(tape["speaker"], tape["line"]))
+
 	# Tab 1: Evidence Cards
 	var ev_scroll := ScrollContainer.new()
 	ev_scroll.name = "Evidence (%d)" % state.evidence.size()
