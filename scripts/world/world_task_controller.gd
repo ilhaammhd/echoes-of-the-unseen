@@ -13,9 +13,9 @@ signal stealth_alert_triggered(message: String)
 
 enum Archetype { SWITCH_SEQUENCE, STEALTH_SABOTAGE, FETCH_AND_SLOT, LASER_BREAKERS }
 
-const STEALTH_IDS := ["lap03_timeline", "lap06_route", "mara02_camera_cut"]
-const LASER_IDS := ["lap05_intercom", "lap10_triad", "mara03_wiring"]
-const SWITCH_IDS := ["lap01_sequence", "lap08_gate", "mara01_vault_seals", "mara05_service_exit"]
+const STEALTH_IDS := ["lap03_timeline", "lap06_pattern", "mara02_camera_cut"]
+const LASER_IDS := ["lap05_power", "lap10_anchors", "mara03_wiring"]
+const SWITCH_IDS := ["lap01_sequence", "lap08_release", "lap12_final_seal", "mara01_vault_seals", "mara05_blast_bolt"]
 
 var archetype: int = Archetype.SWITCH_SEQUENCE
 var total_steps: int = 3
@@ -24,6 +24,7 @@ var is_done: bool = false
 
 var _room_size := Vector2(8.0, 8.0)
 var _room_height: float = 3.0
+var _min_z: float = -4.0
 var _exit_pos := Vector3(0.0, 1.0, -3.9)
 var _exit_body: StaticBody3D = null
 var _interactables_ref: Dictionary = {}
@@ -54,10 +55,11 @@ var _alert_cooldown: float = 0.0
 var _door_opened: bool = false
 
 func setup(p_parent: Node3D, p_interactables: Dictionary, p_room_size: Vector2, p_height: float,
-		p_exit_body: StaticBody3D, p_puzzle_id: String, p_variant: Dictionary, already_solved: bool = false) -> void:
+		p_exit_body: StaticBody3D, p_puzzle_id: String, p_variant: Dictionary, already_solved: bool = false, p_min_z: float = -99.0) -> void:
 	name = "WorldTaskController"
 	_room_size = p_room_size
 	_room_height = p_height
+	_min_z = maxf(-p_room_size.y * 0.5 + 0.14, p_min_z)
 	_exit_body = p_exit_body
 	_interactables_ref = p_interactables
 	if is_instance_valid(_exit_body):
@@ -130,11 +132,14 @@ func _extract_labels(v: Dictionary) -> Array[String]:
 func _spawn_wall_switches(labels: Array[String], is_sabotage: bool) -> void:
 	var hx := _room_size.x * 0.5 - 0.14
 	var hz := _room_size.y * 0.5 - 0.14
-	# Place 3 physical breaker housings on Left wall, Right wall, and Back-Left/Far wall
+	var has_partition := (_min_z > -hz + 0.6)
+	var mid_z := lerpf(_min_z, hz, 0.42)
+	var south_z := lerpf(_min_z, hz, 0.72)
+	# Place 3 physical breaker housings strictly inside the playable zone (never behind a glass partition!)
 	var placements := [
-		{"pos": Vector3(-hx, 1.35, -hz * 0.18), "yaw": PI * 0.5},
-		{"pos": Vector3(hx, 1.35, -hz * 0.25), "yaw": -PI * 0.5},
-		{"pos": Vector3(-hx * 0.52, 1.35, -hz + 0.04), "yaw": 0.0}
+		{"pos": Vector3(-hx, 1.35, mid_z if has_partition else -hz * 0.18), "yaw": PI * 0.5},
+		{"pos": Vector3(hx, 1.35, mid_z if has_partition else -hz * 0.25), "yaw": -PI * 0.5},
+		{"pos": Vector3(hx, 1.35, south_z), "yaw": -PI * 0.5} if has_partition else {"pos": Vector3(-hx * 0.52, 1.35, -hz + 0.04), "yaw": 0.0}
 	]
 	total_steps = 3
 	for i in range(3):
@@ -198,10 +203,13 @@ func _spawn_fetch_and_slot(labels: Array[String]) -> void:
 	var hz := _room_size.y * 0.5
 	total_steps = 3
 
-	# 3-Slot Receiver Rack mounted cleanly right next to the Exit Door
-	var rack_x := clampf(_exit_pos.x + 1.35, -hx + 0.8, hx - 0.8)
-	var rack_pos := Vector3(rack_x, 1.05, -hz + 0.38)
-	var rack_body := _make_world_body(_receiver_id, "POWER RECEIVER RACK (0/3)", "INSERT POWER CELL", rack_pos, Vector3(0.95, 0.72, 0.42), 0.0)
+	# 3-Slot Receiver Rack mounted cleanly right next to the Exit Door (inside playable bounds)
+	var rack_x := clampf(_exit_pos.x + (1.35 if _exit_pos.x < 1.5 else -1.35), -hx + 0.9, hx - 0.9)
+	var exit_on_south := _exit_pos.z > 0.0
+	var rack_z := (hz - 0.42) if exit_on_south else maxf(_min_z + 0.45, -hz + 0.38)
+	var rack_yaw := PI if exit_on_south else 0.0
+	var rack_pos := Vector3(rack_x, 1.05, rack_z)
+	var rack_body := _make_world_body(_receiver_id, "POWER RECEIVER RACK (0/3)", "INSERT POWER CELL", rack_pos, Vector3(0.95, 0.72, 0.42), rack_yaw)
 	_add_box(rack_body, Vector3(0.92, 0.68, 0.36), Vector3.ZERO, _mat(Color(0.15, 0.17, 0.20), 0.5, 0.4))
 
 	_receiver_slots.clear()
@@ -228,11 +236,12 @@ func _spawn_fetch_and_slot(labels: Array[String]) -> void:
 		_spawn_floor_cable(Vector3(rack_pos.x + sx, 0.03, rack_pos.z + 0.12), Vector3(_exit_pos.x + sx, 0.03, _exit_pos.z + 0.18), cmat)
 		_receiver_cables.append(cmat)
 
-	# 3 Physical Glowing Pick-Up Cells/Reels placed in reachable spots around the room
+	# 3 Physical Glowing Pick-Up Cells/Reels placed in reachable spots inside playable bounds
+	var safe_z_far := maxf(_min_z + 0.65, -hz * 0.42)
 	var spots := [
 		Vector3(-hx * 0.62, 0.72, hz * 0.35),
 		Vector3(hx * 0.62, 0.72, hz * 0.05),
-		Vector3(-hx * 0.56, 0.72, -hz * 0.42)
+		Vector3(-hx * 0.56, 0.72, safe_z_far)
 	]
 	_pickups.clear()
 	for i in range(3):
@@ -257,7 +266,7 @@ func _spawn_fetch_and_slot(labels: Array[String]) -> void:
 # ==============================================================================
 func _spawn_cctv_scanner(is_laser: bool) -> void:
 	_scanner_active = true
-	_scanner_origin = Vector3(0.0, _room_height - 0.32, -_room_size.y * 0.32)
+	_scanner_origin = Vector3(0.0, _room_height - 0.32, maxf(_min_z + 0.45, -_room_size.y * 0.32))
 	_scanner_pivot = Node3D.new()
 	_scanner_pivot.position = _scanner_origin
 	add_child(_scanner_pivot)

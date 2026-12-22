@@ -28,6 +28,7 @@ var _exit_body: StaticBody3D = null
 var world_task: WorldTaskController = null
 var _room_size_vec := Vector2(8.0, 8.0)
 var _room_height_val: float = 3.0
+var _playable_min_z: float = -4.0
 
 func _ready() -> void:
 	name = "ChapterWorld"
@@ -58,6 +59,14 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 	var h := float(rm.get("height", 3.2))
 	_room_size_vec = Vector2(sx, sz)
 	_room_height_val = h
+	_playable_min_z = -sz * 0.5 + 0.14
+	var trans_names: Array = ch.get("transparent", [])
+	for pr in ch.get("props", []):
+		if str(pr[0]) in trans_names:
+			var psize: Array = pr[2]
+			var ppos: Array = pr[1]
+			if float(psize[0]) >= sx * 0.7:
+				_playable_min_z = maxf(_playable_min_z, float(ppos[2]) + 0.35)
 
 	var mat_wall := _textured_mat(str(rm.get("wall", "concrete")), _col(rm.get("wall_tint", [0.8, 0.8, 0.85])), 0.85, Vector3(maxf(2.0, sx * 0.35), maxf(1.2, h * 0.45), 1.0))
 	var mat_floor := _textured_mat(str(rm.get("floor", "floor_tile")), _col(rm.get("floor_tint", [0.75, 0.75, 0.78])), 0.78, Vector3(maxf(2.0, sx * 0.4), maxf(2.0, sz * 0.4), 1.0))
@@ -249,7 +258,7 @@ func setup_world_task(puzzle_id: String, variant: Dictionary, already_solved: bo
 	if is_instance_valid(world_task):
 		world_task.queue_free()
 	world_task = WorldTaskController.new()
-	world_task.setup(_chapter_root, _interactables, _room_size_vec, _room_height_val, _exit_body, puzzle_id, variant, already_solved)
+	world_task.setup(_chapter_root, _interactables, _room_size_vec, _room_height_val, _exit_body, puzzle_id, variant, already_solved, _playable_min_z)
 	world_task.set_player(player_node)
 	return world_task
 

@@ -363,18 +363,18 @@ static func _lap06() -> Dictionary:
 			["ProjectorRig", [3.8, 3.0, 2.0], [0.6, 0.4, 0.6], [0.15, 0.15, 0.18]]],
 		"transparent": ["GlassWall"],
 		"cosmetic": [["Stool", [3.0, 0.35, 1.5], [0.4, 0.7, 0.4], [0.15, 0.15, 0.17]]],
-		"signs": [["GLASS IS MIRRORED. GLASS SLOT 1 = PANEL SLOT 4.", [-2.2, 1.45, 0.66], 0.0, 0.16, [0.95, 0.92, 0.8]], ["OBSERVATION", [0.0, 3.0, -2.56], 0.0, 0.3, [0.9, 0.9, 0.95]]],
+		"signs": [["GLASS IS MIRRORED. GLASS SLOT 1 = PANEL SLOT 4.", [-4.38, 2.25, 0.4], 90.0, 0.18, [0.95, 0.92, 0.8]], ["OBSERVATION", [0.0, 3.0, -2.56], 0.0, 0.3, [0.9, 0.9, 0.95]]],
 		"double_zone": [[-3.0, -3.6], [3.0, -3.6]],
 		"interactables": [
-			_it("glass", "Observation Glass", "LOOK THROUGH GLASS", [1.6, 1.5, -2.5], [2.4, 1.2, 0.1], [0.5, 0.6, 0.75], "read", {"stages": [
+			_it("glass", "Observation Glass", "LOOK THROUGH GLASS", [1.7, 1.5, -2.5], [2.4, 1.2, 0.1], [0.5, 0.6, 0.75], "read", {"stages": [
 				_stage([["THOUGHT", "On the glass, four symbols glow: {reflection_pattern}. Behind it, my Double lifts a hand when I do."]], ["glass_viewed", "projection_ready"],
 					{"journal": "Glass pattern (slot 1 to 4): {reflection_pattern}."})],
 				"repeat": [["THOUGHT", "Glass shows {reflection_pattern}."]]}),
-			_it("frame", "Physical Frame Label", "READ FRAME", [-2.2, 1.25, 0.66], [1.0, 0.25, 0.04], [0.55, 0.45, 0.3], "read", {"stages": [
+			_it("frame", "Physical Frame Label", "READ FRAME", [-3.4, 1.45, -2.42], [1.0, 0.25, 0.06], [0.55, 0.45, 0.3], "read", {"stages": [
 				_stage([["THOUGHT", "Engraved metal: \"GLASS IS MIRRORED. GLASS SLOT 1 = PANEL SLOT 4.\""]], ["frame_read"], {"journal": "Frame label: the glass is mirrored; read it right to left."})],
 				"repeat": [["THOUGHT", "Glass slot 1 equals panel slot 4."]]}),
-			_it("panel", "Optical Panel", "ENTER PATTERN", [-2.2, 1.0, 0.4], [1.0, 0.4, 0.5], [0.15, 0.16, 0.2], "puzzle", {"requires": ["glass_viewed", "frame_read"], "locked": "Four empty slots. Look at the glass and the frame first."}),
-			_it("double", "The Double", "WATCH THE DOUBLE", [-1.6, 1.0, -2.5], [1.0, 2.0, 0.1], [0.4, 0.45, 0.6], "choice", {"requires": ["projection_ready"], "locked": "Someone stands beyond the glass."}),
+			_it("panel", "Optical Panel", "ENTER PATTERN", [-2.2, 1.32, 0.4], [1.0, 0.24, 0.46], [0.15, 0.16, 0.2], "puzzle", {"requires": ["glass_viewed", "frame_read"], "locked": "Four empty slots. Look at the glass and the frame first."}),
+			_it("double", "The Double", "WATCH THE DOUBLE", [-1.2, 1.0, -2.5], [1.0, 2.0, 0.1], [0.4, 0.45, 0.6], "choice", {"requires": ["projection_ready"], "locked": "Someone stands beyond the glass."}),
 			_it("door", "Chamber Door", "OPEN DOOR", [3.6, 1.2, 4.42], [1.2, 2.4, 0.1], [0.2, 0.2, 0.24], "exit", {"locked": "The door stays shut while the projection runs."})
 		],
 		"puzzle_station": "panel",
