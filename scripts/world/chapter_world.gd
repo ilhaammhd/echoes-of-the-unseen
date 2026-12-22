@@ -139,6 +139,10 @@ func load_chapter(ch: Dictionary, ctx: Dictionary) -> void:
 			print_face.rotation.y = -signf(body.position.x) * PI / 2
 			print_face.position.x = -signf(body.position.x) * 0.04
 			body.add_child(print_face)
+		elif it["id"] == "monitors":
+			var cctv := LiveCctvBank.new()
+			body.add_child(cctv)
+			cctv.setup(Vector2(sx, sz), h, str(ctx.get("footage_order", "relay -> drawer -> seal")))
 		elif it["id"] == "glass":
 			var surface := body.get_meta("base_material") as StandardMaterial3D
 			surface.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
