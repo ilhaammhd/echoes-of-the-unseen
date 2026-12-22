@@ -40,10 +40,6 @@ func _ready() -> void:
 	if is_instance_valid(SettingsManager) and not SettingsManager.settings_changed.is_connected(_sync_look_settings):
 		SettingsManager.settings_changed.connect(_sync_look_settings)
 
-func _exit_tree() -> void:
-	if is_instance_valid(SettingsManager) and SettingsManager.settings_changed.is_connected(_sync_look_settings):
-		SettingsManager.settings_changed.disconnect(_sync_look_settings)
-
 	var capsule := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.32
@@ -62,6 +58,10 @@ func _exit_tree() -> void:
 	ray.target_position = Vector3(0, 0, -3.6)
 	ray.enabled = true
 	camera.add_child(ray)
+
+func _exit_tree() -> void:
+	if is_instance_valid(SettingsManager) and SettingsManager.settings_changed.is_connected(_sync_look_settings):
+		SettingsManager.settings_changed.disconnect(_sync_look_settings)
 
 func set_touch_move_vector(vec: Vector2) -> void:
 	_touch_move = vec.limit_length(1.0)
