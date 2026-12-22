@@ -65,6 +65,7 @@ func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> vo
 	player.interaction_requested.connect(_on_interaction_requested)
 	hud.touch_controls.world_tapped.connect(player.queue_inspect_tap)
 	player.focus_changed.connect(func(id: String, verb: String) -> void: hud.update_prompt(id, verb))
+	player.camera_mode_changed.connect(func(lbl: String) -> void: hud.touch_controls.set_camera_mode_label(lbl))
 
 	if replay_chapter > 0:
 		state = CampaignState.create(_resolve_seed())
@@ -89,7 +90,7 @@ func setup(p_world: ChapterWorld, p_hud: GameHud, replay_chapter: int = 0) -> vo
 	director.setup(ContentLoader.load_events(), state)
 
 	hud.touch_controls.set_drawer_button("CASE FILE", true)
-	hud.set_controls_hint("WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  TAB CASE FILE  |  ESC MENU")
+	hud.set_controls_hint("WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  V CAMERA  |  TAB CASE FILE  |  ESC MENU")
 
 	_load_current_chapter(false)
 

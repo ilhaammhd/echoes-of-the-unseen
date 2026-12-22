@@ -36,6 +36,7 @@ func _ready() -> void:
 	hud.touch_interact_pressed.connect(_on_touch_interact)
 	hud.pause_pressed.connect(func() -> void: _toggle_pause_menu(true))
 	hud.drawer_pressed.connect(_on_drawer_pressed)
+	hud.camera_toggle_pressed.connect(_on_camera_toggle)
 	hud.resume_requested.connect(func() -> void: _toggle_pause_menu(false))
 	hud.exit_requested.connect(_exit_to_title)
 	hud.ending_new_game_requested.connect(func() -> void:
@@ -117,6 +118,13 @@ func _on_touch_interact() -> void:
 	var ctrl := _get_active_controller()
 	if ctrl and ctrl.has_method("trigger_interact"):
 		ctrl.trigger_interact()
+
+func _on_camera_toggle() -> void:
+	var ctrl := _get_active_controller()
+	if ctrl and ctrl.has_method("cycle_camera_mode"):
+		var lbl := str(ctrl.cycle_camera_mode())
+		if is_instance_valid(hud) and is_instance_valid(hud.touch_controls):
+			hud.touch_controls.set_camera_mode_label(lbl)
 
 func _toggle_pause_menu(open: bool) -> void:
 	if hud.is_ending_open():

@@ -11,10 +11,12 @@ signal world_tapped(position: Vector2)
 signal interact_pressed
 signal pause_pressed
 signal multiplayer_drawer_pressed
+signal camera_toggle_pressed
 
 var interact_btn: Button
 var pause_btn: Button
 var mp_btn: Button
+var cam_btn: Button
 var input_blocked: bool = false
 var _extra_buttons: Array[Control] = []
 
@@ -60,6 +62,18 @@ func _ready() -> void:
 	mp_btn.pressed.connect(func() -> void: multiplayer_drawer_pressed.emit())
 	add_child(mp_btn)
 
+	cam_btn = Button.new()
+	cam_btn.text = "CAM: 1ST"
+	cam_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	cam_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	cam_btn.offset_left = -260.0
+	cam_btn.offset_right = -136.0
+	cam_btn.offset_top = 18.0
+	cam_btn.offset_bottom = 66.0
+	UITheme.style_button(cam_btn, false, 48.0)
+	cam_btn.pressed.connect(func() -> void: camera_toggle_pressed.emit())
+	add_child(cam_btn)
+
 	interact_btn = Button.new()
 	interact_btn.text = "LOOK AT OBJECT"
 	interact_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -91,11 +105,27 @@ func set_multiplayer_enabled(enabled: bool) -> void:
 	if mp_btn:
 		mp_btn.text = "ROLE & VOTE"
 		mp_btn.visible = enabled
+	_layout_cam_button()
 
 func set_drawer_button(label_text: String, enabled: bool) -> void:
 	if mp_btn:
 		mp_btn.text = label_text
 		mp_btn.visible = enabled
+	_layout_cam_button()
+
+func set_camera_mode_label(mode_label: String) -> void:
+	if cam_btn:
+		cam_btn.text = "CAM: %s" % mode_label
+
+func _layout_cam_button() -> void:
+	if not cam_btn:
+		return
+	if mp_btn and mp_btn.visible:
+		cam_btn.offset_left = -418.0
+		cam_btn.offset_right = -296.0
+	else:
+		cam_btn.offset_left = -258.0
+		cam_btn.offset_right = -136.0
 
 func set_input_blocked(blocked: bool) -> void:
 	input_blocked = blocked
@@ -136,7 +166,7 @@ func register_extra_button(btn: Control) -> void:
 		_extra_buttons.append(btn)
 
 func _is_point_on_button(pos: Vector2) -> bool:
-	for btn in [pause_btn, mp_btn, interact_btn]:
+	for btn in [pause_btn, mp_btn, cam_btn, interact_btn]:
 		if is_instance_valid(btn) and btn.visible and btn.get_global_rect().grow(12.0).has_point(pos):
 			return true
 	for eb in _extra_buttons:

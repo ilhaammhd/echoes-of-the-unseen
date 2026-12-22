@@ -9,6 +9,7 @@ signal touch_look_dragged(delta: Vector2)
 signal touch_interact_pressed
 signal pause_pressed
 signal drawer_pressed
+signal camera_toggle_pressed
 signal resume_requested
 signal exit_requested
 signal ending_new_game_requested
@@ -237,7 +238,7 @@ func _build() -> void:
 	controls_hint_label.offset_right = 760.0
 	controls_hint_label.offset_top = -34.0
 	controls_hint_label.offset_bottom = -12.0
-	controls_hint_label.text = "WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  ESC MENU"
+	controls_hint_label.text = "WASD MOVE  |  MOUSE LOOK  |  E INTERACT  |  V CAMERA  |  ESC MENU"
 	controls_hint_label.add_theme_font_size_override("font_size", 12)
 	controls_hint_label.add_theme_color_override("font_color", UITheme.COL_MUTED)
 	root.add_child(controls_hint_label)
@@ -248,6 +249,7 @@ func _build() -> void:
 	touch_controls.interact_pressed.connect(func() -> void: touch_interact_pressed.emit())
 	touch_controls.pause_pressed.connect(func() -> void: pause_pressed.emit())
 	touch_controls.multiplayer_drawer_pressed.connect(func() -> void: drawer_pressed.emit())
+	touch_controls.camera_toggle_pressed.connect(func() -> void: camera_toggle_pressed.emit())
 	root.add_child(touch_controls)
 	touch_controls.register_extra_button(rewind_btn)
 	touch_controls.register_extra_button(replay_btn)
