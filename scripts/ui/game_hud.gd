@@ -45,6 +45,7 @@ var _seq_lines: Array = [] # [[speaker, text], ...]
 var _seq_idx: int = -1
 var _waiting_voice: bool = false
 var _auto_advance_timer: float = -1.0
+var _fps_accum: float = 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -274,7 +275,10 @@ func _make_overlay(parent: Control) -> CenterContainer:
 
 func _process(delta: float) -> void:
 	if fps_label.visible:
-		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+		_fps_accum += delta
+		if _fps_accum >= 0.35:
+			_fps_accum = 0.0
+			fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	if _auto_advance_timer > 0.0 and not get_tree().paused:
 		_auto_advance_timer -= delta
 		if _auto_advance_timer <= 0.0:

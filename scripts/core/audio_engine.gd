@@ -92,17 +92,18 @@ func set_tension_level(level: float) -> void:
 			heartbeat_player.stop()
 
 func play_sfx(stream_id: String, volume_db: float = -3.0, pitch_min: float = 0.96, pitch_max: float = 1.04) -> void:
-	if not streams.has(stream_id):
+	var st := get_stream(stream_id)
+	if st == null:
 		return
 	for p in sfx_pool:
 		if not p.playing:
-			p.stream = streams[stream_id]
+			p.stream = st
 			p.volume_db = volume_db
 			p.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
 			p.play()
 			return
 	var fallback := sfx_pool[0]
-	fallback.stream = streams[stream_id]
+	fallback.stream = st
 	fallback.volume_db = volume_db
 	fallback.pitch_scale = _rng.randf_range(pitch_min, pitch_max)
 	fallback.play()
@@ -113,32 +114,40 @@ func play_footstep() -> void:
 
 func play_voice_cadence(is_phone_voice: bool = true) -> void:
 	var key := "voice_phone" if is_phone_voice else "voice_whisper"
-	if streams.has(key) and voice_player:
-		voice_player.stream = streams[key]
+	var st := get_stream(key)
+	if st != null and voice_player:
+		voice_player.stream = st
 		voice_player.pitch_scale = _rng.randf_range(0.92, 1.06)
 		voice_player.play()
 
 func get_stream(stream_id: String) -> AudioStreamWAV:
-	return streams.get(stream_id, null)
+	if streams.has(stream_id):
+		return streams[stream_id]
+	var built: AudioStreamWAV = null
+	match stream_id:
+		"phone_ring": built = _make_phone_ring(1.1)
+		"phone_pickup": built = _make_click_burst(0.14, 520.0)
+		"door_locked": built = _make_click_burst(0.18, 240.0)
+		"door_creak": built = _make_door_creak(0.95)
+		"mirror_glitch": built = _make_mirror_glitch(0.85)
+		"radio_static": built = _make_radio_static(0.75)
+		"clock_tick": built = _make_click_burst(0.055, 1450.0)
+		"loop_warp": built = _make_loop_warp(1.25)
+		"vote_chime": built = _make_vote_chime(0.65)
+		"voice_phone": built = _make_voice_murmur(0.70, true)
+		"voice_whisper": built = _make_voice_murmur(0.55, false)
+	if built != null:
+		streams[stream_id] = built
+	return built
 
 func _generate_all_streams() -> void:
+	# Synthesize startup-critical streams eagerly; secondary SFX build lazily on first use.
 	streams["ambience_drone"] = _make_ambience_drone(4.0)
 	streams["heartbeat"] = _make_heartbeat(1.2)
 	streams["footstep_1"] = _make_footstep(0.16, 95.0, 0.2)
 	streams["footstep_2"] = _make_footstep(0.15, 112.0, 0.35)
 	streams["footstep_3"] = _make_footstep(0.17, 84.0, 0.15)
-	streams["phone_ring"] = _make_phone_ring(1.1)
-	streams["phone_pickup"] = _make_click_burst(0.14, 520.0)
-	streams["door_locked"] = _make_click_burst(0.18, 240.0)
-	streams["door_creak"] = _make_door_creak(0.95)
-	streams["mirror_glitch"] = _make_mirror_glitch(0.85)
-	streams["radio_static"] = _make_radio_static(0.75)
-	streams["clock_tick"] = _make_click_burst(0.055, 1450.0)
-	streams["loop_warp"] = _make_loop_warp(1.25)
 	streams["ui_click"] = _make_click_burst(0.05, 880.0)
-	streams["vote_chime"] = _make_vote_chime(0.65)
-	streams["voice_phone"] = _make_voice_murmur(0.70, true)
-	streams["voice_whisper"] = _make_voice_murmur(0.55, false)
 
 func _pack_pcm16(samples: PackedFloat32Array, looped: bool = false) -> AudioStreamWAV:
 	var bytes := PackedByteArray()

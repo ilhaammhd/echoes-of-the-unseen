@@ -23,11 +23,26 @@ func queue_inspect_tap(screen_position: Vector2) -> void:
 		_pending_tap = screen_position
 var _stride_accum: float = 0.0
 var _bob_phase: float = 0.0
+var _mouse_sens: float = 0.0022
+var _touch_sens: float = 0.0042
+var _invert_sign: float = 1.0
+
+func _sync_look_settings(_cat: String = "") -> void:
+	_mouse_sens = float(SettingsManager.get_setting("mouse_sensitivity", 0.0022))
+	_touch_sens = float(SettingsManager.get_setting("touch_look_sensitivity", 0.0042))
+	_invert_sign = -1.0 if bool(SettingsManager.get_setting("invert_y", false)) else 1.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	collision_layer = 1
 	collision_mask = 1
+	_sync_look_settings()
+	if is_instance_valid(SettingsManager) and not SettingsManager.settings_changed.is_connected(_sync_look_settings):
+		SettingsManager.settings_changed.connect(_sync_look_settings)
+
+func _exit_tree() -> void:
+	if is_instance_valid(SettingsManager) and SettingsManager.settings_changed.is_connected(_sync_look_settings):
+		SettingsManager.settings_changed.disconnect(_sync_look_settings)
 
 	var capsule := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -54,10 +69,8 @@ func set_touch_move_vector(vec: Vector2) -> void:
 func apply_touch_look(delta_px: Vector2) -> void:
 	if controls_locked:
 		return
-	var sens := float(SettingsManager.get_setting("touch_look_sensitivity", 0.0042))
-	var inv := -1.0 if bool(SettingsManager.get_setting("invert_y", false)) else 1.0
-	rotate_y(-delta_px.x * sens)
-	pitch = clampf(pitch - delta_px.y * sens * inv, deg_to_rad(-80.0), deg_to_rad(80.0))
+	rotate_y(-delta_px.x * _touch_sens)
+	pitch = clampf(pitch - delta_px.y * _touch_sens * _invert_sign, deg_to_rad(-80.0), deg_to_rad(80.0))
 	if camera:
 		camera.rotation.x = pitch
 
@@ -79,10 +92,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if controls_locked:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sens := float(SettingsManager.get_setting("mouse_sensitivity", 0.0022))
-		var inv := -1.0 if bool(SettingsManager.get_setting("invert_y", false)) else 1.0
-		rotate_y(-event.relative.x * sens)
-		pitch = clampf(pitch - event.relative.y * sens * inv, deg_to_rad(-80.0), deg_to_rad(80.0))
+		rotate_y(-event.relative.x * _mouse_sens)
+		pitch = clampf(pitch - event.relative.y * _mouse_sens * _invert_sign, deg_to_rad(-80.0), deg_to_rad(80.0))
 		camera.rotation.x = pitch
 	elif event.is_action_pressed("interact"):
 		trigger_interact()

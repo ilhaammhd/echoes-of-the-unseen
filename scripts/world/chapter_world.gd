@@ -443,6 +443,8 @@ func _tbox(parent: Node3D, label: String, pos: Vector3, size: Vector3, mat: Mate
 	mi.mesh = bm
 	mi.position = pos
 	mi.material_override = mat
+	if not with_collision:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	if with_collision:
 		var sb := StaticBody3D.new()
@@ -456,13 +458,19 @@ func _tbox(parent: Node3D, label: String, pos: Vector3, size: Vector3, mat: Mate
 		parent.add_child(sb)
 	return mi
 
+var _tex_mat_cache: Dictionary = {}
+
 func _textured_mat(tex_id: String, tint: Color, rough: float, uv_scale: Vector3) -> StandardMaterial3D:
+	var key := "%s_%d_%d_%d_%d_%.2f_%.2f" % [tex_id, int(tint.r * 255.0), int(tint.g * 255.0), int(tint.b * 255.0), int(rough * 100.0), uv_scale.x, uv_scale.y]
+	if _tex_mat_cache.has(key):
+		return _tex_mat_cache[key]
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = ProceduralTextures.get_texture(tex_id)
 	mat.albedo_color = tint
 	mat.roughness = rough
 	mat.uv1_scale = uv_scale
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_tex_mat_cache[key] = mat
 	return mat
 
 var _flat_mat_cache: Dictionary = {}

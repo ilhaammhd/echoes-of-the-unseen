@@ -89,6 +89,7 @@ static func build_room(parent: Node3D) -> Dictionary:
 	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	beam_mat.albedo_color = Color(0.24, 0.34, 0.56, 0.045)
 	moon_beam.material_override = beam_mat
+	moon_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(moon_beam)
 
 	# --- 1. HINGED DOOR ("door") ---
@@ -353,6 +354,8 @@ static func _tbox(parent: Node3D, label: String, pos: Vector3, size: Vector3, ma
 	mi.mesh = bm
 	mi.position = pos
 	mi.material_override = mat
+	if not with_collision:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	if with_collision:
 		var sb := StaticBody3D.new()

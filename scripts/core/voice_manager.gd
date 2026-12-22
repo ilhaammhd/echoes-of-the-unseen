@@ -14,8 +14,11 @@ const SPOKEN_SPEAKERS: Array[String] = ["VOICE", "RADIO", "ECHO", "IRIS", "MARA"
 
 signal voice_finished
 
+const MAX_STREAM_CACHE := 16
+
 var _manifest: Dictionary = {} # sha1_key -> res:// path
 var _stream_cache: Dictionary = {} # res:// path -> AudioStream
+var _stream_cache_order: Array[String] = []
 var _player: AudioStreamPlayer = null
 var _tts_voice_id: String = ""
 var _tts_checked: bool = false
@@ -148,6 +151,10 @@ func _get_stream(path: String) -> AudioStream:
 	var res := load(path)
 	if res is AudioStream:
 		_stream_cache[path] = res
+		_stream_cache_order.append(path)
+		while _stream_cache_order.size() > MAX_STREAM_CACHE:
+			var oldest: String = _stream_cache_order.pop_front()
+			_stream_cache.erase(oldest)
 		return res
 	return null
 
