@@ -32,11 +32,7 @@ var camera_pivot: Node3D
 var camera_arm: SpringArm3D
 var camera: Camera3D
 var ray: RayCast3D
-var visual_root: Node3D
-var body_mesh: MeshInstance3D
-var head_pivot: Node3D
-var arm_left: MeshInstance3D
-var arm_right: MeshInstance3D
+var visual_root: CharacterRig
 var name_label: Label3D
 
 var camera_mode: int = CameraMode.FIRST_PERSON
@@ -124,10 +120,6 @@ func _ready() -> void:
 	_apply_spawn_and_mode()
 
 func _build_character_visuals() -> void:
-	visual_root = Node3D.new()
-	visual_root.name = "VisualBody"
-	add_child(visual_root)
-
 	var accent_palette: Array[Color] = [
 		Color(0.75, 0.20, 0.22),
 		Color(0.52, 0.62, 0.68),
@@ -137,58 +129,12 @@ func _build_character_visuals() -> void:
 	]
 	var badge_col := accent_palette[absi(peer_id) % accent_palette.size()]
 
-	body_mesh = MeshInstance3D.new()
-	var torso_cap := CapsuleMesh.new()
-	torso_cap.radius = 0.25
-	torso_cap.height = 1.18
-	body_mesh.mesh = torso_cap
-	body_mesh.position = Vector3(0, 0.72, 0)
-	var coat_mat := StandardMaterial3D.new()
-	coat_mat.albedo_color = Color(0.07, 0.075, 0.09)
-	coat_mat.roughness = 0.86
-	body_mesh.material_override = coat_mat
-	visual_root.add_child(body_mesh)
-
-	head_pivot = Node3D.new()
-	head_pivot.position = Vector3(0, 1.46, 0)
-	visual_root.add_child(head_pivot)
-
-	var head_mesh := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.16
-	sphere.height = 0.32
-	head_mesh.mesh = sphere
-	head_mesh.material_override = coat_mat
-	head_pivot.add_child(head_mesh)
-
-	var visor := MeshInstance3D.new()
-	var vbox := BoxMesh.new()
-	vbox.size = Vector3(0.16, 0.045, 0.05)
-	visor.mesh = vbox
-	visor.position = Vector3(0, 0.02, -0.14)
-	var visor_mat := StandardMaterial3D.new()
-	visor_mat.albedo_color = badge_col
-	visor_mat.emission_enabled = true
-	visor_mat.emission = badge_col * 0.55
-	visor.material_override = visor_mat
-	head_pivot.add_child(visor)
-
-	var arm_mesh := BoxMesh.new()
-	arm_mesh.size = Vector3(0.10, 0.56, 0.10)
-	arm_left = MeshInstance3D.new()
-	arm_left.mesh = arm_mesh
-	arm_left.position = Vector3(-0.31, 0.92, 0)
-	arm_left.material_override = coat_mat
-	visual_root.add_child(arm_left)
-
-	arm_right = MeshInstance3D.new()
-	arm_right.mesh = arm_mesh
-	arm_right.position = Vector3(0.31, 0.92, 0)
-	arm_right.material_override = coat_mat
-	visual_root.add_child(arm_right)
+	visual_root = CharacterRig.new()
+	visual_root.setup("multiplayer", badge_col)
+	add_child(visual_root)
 
 	name_label = Label3D.new()
-	name_label.position = Vector3(0, 1.84, 0)
+	name_label.position = Vector3(0, 1.88, 0)
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_label.font_size = 26
 	name_label.modulate = Color(0.92, 0.92, 0.94)
@@ -324,6 +270,9 @@ func _process_local_movement(delta: float) -> void:
 	if camera:
 		camera.fov = lerpf(camera.fov, tgt_fov, t)
 
+	if visual_root and visual_root.visible:
+		visual_root.update_animation(delta, Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0, pitch, _interact_anim_timer > 0.0)
+
 	_sync_accum += delta
 	if _sync_accum >= 0.05 and NetworkManager.has_active_connection() and LobbyManager.local_sync_enabled:
 		_sync_accum = 0.0
@@ -335,25 +284,9 @@ func _process_local_movement(delta: float) -> void:
 func _process_remote_interpolation(delta: float) -> void:
 	global_position = global_position.lerp(_net_pos, clampf(14.0 * delta, 0.0, 1.0))
 	rotation.y = lerp_angle(rotation.y, _net_yaw, clampf(14.0 * delta, 0.0, 1.0))
-	if head_pivot:
-		head_pivot.rotation.x = lerp_angle(head_pivot.rotation.x, _net_pitch, clampf(14.0 * delta, 0.0, 1.0))
-
-	if _net_anim == "walk":
-		_walk_cycle += delta * 9.5
-		if body_mesh:
-			body_mesh.position.y = 0.72 + absf(sin(_walk_cycle)) * 0.03
-		if arm_left and arm_right:
-			arm_left.rotation.x = sin(_walk_cycle) * 0.38
-			arm_right.rotation.x = -sin(_walk_cycle) * 0.38
-	elif _net_anim == "interact":
-		if arm_right:
-			arm_right.rotation.x = lerpf(arm_right.rotation.x, -0.95, 12.0 * delta)
-	else:
-		if body_mesh:
-			body_mesh.position.y = lerpf(body_mesh.position.y, 0.72, 10.0 * delta)
-		if arm_left and arm_right:
-			arm_left.rotation.x = lerpf(arm_left.rotation.x, 0.0, 10.0 * delta)
-			arm_right.rotation.x = lerpf(arm_right.rotation.x, 0.0, 10.0 * delta)
+	if visual_root:
+		var sim_speed := 3.1 if _net_anim == "walk" else 0.0
+		visual_root.update_animation(delta, sim_speed, _net_pitch, _net_anim == "interact")
 
 func _update_focus() -> void:
 	var new_body: Node = null

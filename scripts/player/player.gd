@@ -18,11 +18,7 @@ var camera_pivot: Node3D
 var camera_arm: SpringArm3D
 var camera: Camera3D
 var ray: RayCast3D
-var visual_root: Node3D
-var body_mesh: MeshInstance3D
-var head_pivot: Node3D
-var arm_left: MeshInstance3D
-var arm_right: MeshInstance3D
+var visual_root: CharacterRig
 var camera_mode: int = CameraMode.FIRST_PERSON
 var pitch: float = 0.0
 var controls_locked: bool = false
@@ -31,7 +27,7 @@ var _touch_move := Vector2.ZERO
 var _focused_body: Node = null
 var _focused_id: String = ""
 var _pending_tap := Vector2.INF
-var _walk_cycle: float = 0.0
+var _interact_anim_timer: float = 0.0
 
 func queue_inspect_tap(screen_position: Vector2) -> void:
 	if not controls_locked:
@@ -95,81 +91,13 @@ func _ready() -> void:
 	_apply_camera_mode_immediate()
 
 func _build_character_visuals() -> void:
-	visual_root = Node3D.new()
-	visual_root.name = "VisualBody"
+	visual_root = CharacterRig.new()
+	var is_mara := is_instance_valid(GameManager) and GameManager.current_mode == GameManager.Mode.CAMPAIGN and GameManager.campaign_slot == "mara"
+	var profile := "mara" if is_mara else "witness"
+	var accent := Color(0.66, 0.24, 0.22) if is_mara else Color(0.58, 0.16, 0.18)
+	visual_root.setup(profile, accent)
 	visual_root.visible = false
 	add_child(visual_root)
-
-	var coat_mat := StandardMaterial3D.new()
-	coat_mat.albedo_color = Color(0.11, 0.12, 0.15)
-	coat_mat.roughness = 0.86
-
-	var skin_mat := StandardMaterial3D.new()
-	skin_mat.albedo_color = Color(0.42, 0.35, 0.30)
-	skin_mat.roughness = 0.78
-
-	var accent_mat := StandardMaterial3D.new()
-	accent_mat.albedo_color = Color(0.74, 0.18, 0.20)
-	accent_mat.emission_enabled = true
-	accent_mat.emission = Color(0.45, 0.10, 0.12)
-
-	body_mesh = MeshInstance3D.new()
-	var torso := CapsuleMesh.new()
-	torso.radius = 0.24
-	torso.height = 1.16
-	body_mesh.mesh = torso
-	body_mesh.position = Vector3(0, 0.72, 0)
-	body_mesh.material_override = coat_mat
-	body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	visual_root.add_child(body_mesh)
-
-	var collar := MeshInstance3D.new()
-	var cbox := BoxMesh.new()
-	cbox.size = Vector3(0.28, 0.09, 0.24)
-	collar.mesh = cbox
-	collar.position = Vector3(0, 1.30, 0)
-	collar.material_override = accent_mat
-	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	visual_root.add_child(collar)
-
-	head_pivot = Node3D.new()
-	head_pivot.position = Vector3(0, 1.48, 0)
-	visual_root.add_child(head_pivot)
-
-	var head_mesh := MeshInstance3D.new()
-	var hsphere := SphereMesh.new()
-	hsphere.radius = 0.15
-	hsphere.height = 0.30
-	head_mesh.mesh = hsphere
-	head_mesh.material_override = skin_mat
-	head_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	head_pivot.add_child(head_mesh)
-
-	var hair_mesh := MeshInstance3D.new()
-	var hair_s := SphereMesh.new()
-	hair_s.radius = 0.158
-	hair_s.height = 0.24
-	hair_mesh.mesh = hair_s
-	hair_mesh.position = Vector3(0, 0.04, 0.02)
-	hair_mesh.material_override = coat_mat
-	hair_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	head_pivot.add_child(hair_mesh)
-
-	var arm_box := BoxMesh.new()
-	arm_box.size = Vector3(0.10, 0.54, 0.10)
-	arm_left = MeshInstance3D.new()
-	arm_left.mesh = arm_box
-	arm_left.position = Vector3(-0.30, 0.90, 0)
-	arm_left.material_override = coat_mat
-	arm_left.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	visual_root.add_child(arm_left)
-
-	arm_right = MeshInstance3D.new()
-	arm_right.mesh = arm_box
-	arm_right.position = Vector3(0.30, 0.90, 0)
-	arm_right.material_override = coat_mat
-	arm_right.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	visual_root.add_child(arm_right)
 
 func get_camera_mode_label() -> String:
 	return CAMERA_LABELS[clampi(camera_mode, 0, CAMERA_LABELS.size() - 1)]
@@ -256,6 +184,7 @@ func apply_touch_look(delta_px: Vector2) -> void:
 func trigger_interact() -> void:
 	if controls_locked or _focused_id.is_empty():
 		return
+	_interact_anim_timer = 0.35
 	SettingsManager.trigger_haptic(22)
 	interaction_requested.emit(_focused_id)
 
@@ -319,6 +248,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 	move_and_slide()
 
+	if _interact_anim_timer > 0.0:
+		_interact_anim_timer = maxf(0.0, _interact_anim_timer - delta)
+
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 	var tgt_pos := _target_pivot_pos()
 	if is_on_floor() and horiz_speed > 0.35:
@@ -329,23 +261,9 @@ func _physics_process(delta: float) -> void:
 		if camera_mode == CameraMode.FIRST_PERSON and not bool(SettingsManager.get_setting("reduce_motion", false)):
 			_bob_phase += horiz_speed * delta * 4.2
 			tgt_pos.y += sin(_bob_phase) * 0.026
-		if visual_root and visual_root.visible:
-			_walk_cycle += delta * 9.5
-			if body_mesh:
-				body_mesh.position.y = 0.72 + absf(sin(_walk_cycle)) * 0.025
-			if arm_left and arm_right:
-				arm_left.rotation.x = sin(_walk_cycle) * 0.36
-				arm_right.rotation.x = -sin(_walk_cycle) * 0.36
-	else:
-		if visual_root and visual_root.visible:
-			if body_mesh:
-				body_mesh.position.y = lerpf(body_mesh.position.y, 0.72, 10.0 * delta)
-			if arm_left and arm_right:
-				arm_left.rotation.x = lerpf(arm_left.rotation.x, 0.0, 10.0 * delta)
-				arm_right.rotation.x = lerpf(arm_right.rotation.x, 0.0, 10.0 * delta)
 
-	if head_pivot and visual_root and visual_root.visible:
-		head_pivot.rotation.x = clampf(pitch * 0.55, -0.42, 0.42)
+	if visual_root and visual_root.visible:
+		visual_root.update_animation(delta, horiz_speed if is_on_floor() else 0.0, pitch, _interact_anim_timer > 0.0)
 
 	var t := clampf(10.0 * delta, 0.0, 1.0)
 	if camera_pivot:
