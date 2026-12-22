@@ -83,10 +83,13 @@ func is_spoken_speaker(speaker: String) -> bool:
 		return true
 	return sp.begins_with("PRIVATE CLUE") or sp.begins_with("PRIVATE ROLE")
 
+static var _ws_regex: RegEx = null
+
 static func compute_key(speaker: String, text: String) -> String:
-	var reg := RegEx.new()
-	reg.compile("\\s+")
-	var collapsed := reg.sub(text.strip_edges(), " ", true).to_lower()
+	if _ws_regex == null:
+		_ws_regex = RegEx.new()
+		_ws_regex.compile("\\s+")
+	var collapsed := _ws_regex.sub(text.strip_edges(), " ", true).to_lower()
 	var raw := "%s|%s" % [speaker.strip_edges().to_upper(), collapsed]
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA1)

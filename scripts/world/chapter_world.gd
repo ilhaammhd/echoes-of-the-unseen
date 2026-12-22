@@ -465,10 +465,16 @@ func _textured_mat(tex_id: String, tint: Color, rough: float, uv_scale: Vector3)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return mat
 
+var _flat_mat_cache: Dictionary = {}
+
 func _flat_mat(color: Color, rough: float) -> StandardMaterial3D:
+	var key := "%d_%d_%d_%d" % [int(color.r * 255.0), int(color.g * 255.0), int(color.b * 255.0), int(rough * 100.0)]
+	if _flat_mat_cache.has(key):
+		return _flat_mat_cache[key]
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.roughness = rough
+	_flat_mat_cache[key] = mat
 	return mat
 
 static func _vec3(a: Array) -> Vector3:
