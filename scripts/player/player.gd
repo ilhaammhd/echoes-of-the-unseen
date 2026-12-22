@@ -263,7 +263,9 @@ func _physics_process(delta: float) -> void:
 			tgt_pos.y += sin(_bob_phase) * 0.026
 
 	if visual_root and visual_root.visible:
-		visual_root.update_animation(delta, horiz_speed if is_on_floor() else 0.0, pitch, _interact_anim_timer > 0.0)
+		var fwd := -transform.basis.z
+		var fwd_dot := Vector2(velocity.x, velocity.z).dot(Vector2(fwd.x, fwd.z))
+		visual_root.update_animation(delta, horiz_speed if is_on_floor() else 0.0, pitch, _interact_anim_timer > 0.0, 1.0 if fwd_dot >= -0.05 else -1.0)
 
 	var t := clampf(10.0 * delta, 0.0, 1.0)
 	if camera_pivot:

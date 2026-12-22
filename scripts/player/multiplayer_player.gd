@@ -271,7 +271,9 @@ func _process_local_movement(delta: float) -> void:
 		camera.fov = lerpf(camera.fov, tgt_fov, t)
 
 	if visual_root and visual_root.visible:
-		visual_root.update_animation(delta, Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0, pitch, _interact_anim_timer > 0.0)
+		var fwd := -transform.basis.z
+		var fwd_dot := Vector2(velocity.x, velocity.z).dot(Vector2(fwd.x, fwd.z))
+		visual_root.update_animation(delta, Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0, pitch, _interact_anim_timer > 0.0, 1.0 if fwd_dot >= -0.05 else -1.0)
 
 	_sync_accum += delta
 	if _sync_accum >= 0.05 and NetworkManager.has_active_connection() and LobbyManager.local_sync_enabled:
