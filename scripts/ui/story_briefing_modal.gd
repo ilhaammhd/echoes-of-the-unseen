@@ -71,29 +71,29 @@ const MAIN_BRIEFS: Dictionary = {
 
 const MARA_BRIEFS: Dictionary = {
 	1: {
-		"prev": "11 January 2009, 02:41 AM. Experiment 017 just went critical — Dr. Vale ordered an immediate shutdown.",
-		"hook": "ECHO is sealing the Paper Vault to trap the original records inside. Grab the physical binder before the bolts lock.",
-		"plan": ["Answer Dr. Vale's Wall Intercom.", "Take the 2009 Paper Binder off the shelf.", "Crack the Vault Seal Lock using the physical ink dates."]
+		"prev": "11 January 2009, 02:41 AM. Experiment 017 just went critical — five participants collapsed and Dr. Vale ordered an immediate shutdown.",
+		"hook": "ECHO just triggered Halon lockdown to bury the paper records forever. Answer Dr. Vale, grab the 2009 Ledger, and pull all 3 physical Wall Seal Levers in chronological order!",
+		"plan": ["Answer Dr. Vale's ringing Wall Intercom.", "Grab the 2009 Paper Binder off the shelf.", "UNIQUE 3D TASK: Pull the 3 Wall Levers in ink-date order to energize the floor cables."]
 	},
 	2: {
-		"prev": "You smuggled the 2009 Intake Ledger out of the Paper Vault.",
-		"hook": "ECHO is re-cutting the hallway CCTV cameras live so security locks you in. Only the mechanical printer strip tells the truth.",
-		"plan": ["Read the Mechanical Thermal Printer Strip on the desk.", "Scrub the CCTV Console to reject ECHO's edited camera cuts.", "Release the Magnetic Security Door."]
+		"prev": "You breached Vault B with the 2009 Intake Ledger hidden under your coat — now ECHO is hunting you down the corridor.",
+		"hook": "A live ceiling CCTV turret is sweeping a crimson scanner beam across the hallway while ECHO re-cuts the footage to frame your friend the Archivist!",
+		"plan": ["Grab the unedited Thermal Printer Strip from the desk.", "UNIQUE 3D TASK: Dodge the sweeping red CCTV beam and yank all 3 Wall Camera Junction Boxes.", "Escape through the Magnetic Security Door."]
 	},
 	3: {
-		"prev": "You exposed ECHO's edited hallway footage and cleared the security corridor.",
-		"hook": "ECHO just killed the stairwell power. Rewire the junction box using your own hand-drawn schematic.",
-		"plan": ["Check your Wiring Schematic on the workbench.", "Connect the relay wires in the exact schematic order.", "Open the Stairwell Fire Door up to Dr. Vale's office."]
+		"prev": "You blinded the hallway CCTV turret and proved ECHO tampered with the tapes.",
+		"hook": "ECHO killed the stairwell power and armed a sweeping red Containment Laser across your own maintenance bay — reroute power before the blast shutters drop!",
+		"plan": ["Check your hand-drawn Wiring Schematic on the workbench.", "UNIQUE 3D TASK: Time your runs past the red Containment Laser and throw all 3 Opposite-Wall Breakers.", "Race through the Stairwell Fire Door up to Dr. Vale's office."]
 	},
 	4: {
-		"prev": "Power is restored outside ECHO's control. You've reached Dr. Vale's office at 03:12 AM.",
-		"hook": "Dr. Vale's signed Stop Order VS-017 is on the desk — secure it before ECHO purges the floor.",
-		"plan": ["Inspect Dr. Vale's desk and take Stop Order VS-017.", "Bypass the office containment relay.", "Meet the Archivist at the Service Exit."]
+		"prev": "Stairwell floodlights roared back online. You burst onto Dr. Vale's Observation Deck at 03:12 AM.",
+		"hook": "Dr. Vale vanished minutes ago — his chair is still warm, his Stop Order VS-017 is on the desk, and ECHO scattered 3 glowing Shutdown Power Cells across the room!",
+		"plan": ["Take Dr. Vale's Signed Stop Order VS-017 off his desk.", "UNIQUE 3D TASK: Physically pick up all 3 spinning glowing Power Cells and carry them into the 3-Slot Receiver Rack.", "Descend to the Service Exit."]
 	},
 	5: {
-		"prev": "All five physical 2009 files are hidden under your coat. It's 03:17 AM.",
-		"hook": "The outer snow exit is sealed. ECHO offers a deal: leave the files on the tray and walk out free.",
-		"plan": ["Check the Archivist's note by the service exit.", "Crack the manual blast bolt or make your final stand.", "Decide the fate of the 2009 paper archive."]
+		"prev": "All five physical 2009 files are hidden under your coat. Snow is raging outside the Outer Blast Door at 03:17 AM.",
+		"hook": "ECHO offers a chilling deal: drop the files and walk out free — or trigger the 45-second manual purge and crank all 3 steel Hydraulic Blast Valves before the door re-seals!",
+		"plan": ["Read the Archivist's Coat Note (revealing the mirror key for Isolation 017).", "UNIQUE 3D TASK: Crank all 3 spinning 3D Hydraulic Valve Wheels within 45 seconds!", "Make Mara's irreversible Final Choice at the Exit Panel."]
 	}
 }
 

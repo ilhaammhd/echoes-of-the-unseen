@@ -11,11 +11,12 @@ signal step_progressed(done_count: int, total_count: int, message: String)
 signal task_completed()
 signal stealth_alert_triggered(message: String)
 
-enum Archetype { SWITCH_SEQUENCE, STEALTH_SABOTAGE, FETCH_AND_SLOT, LASER_BREAKERS }
+enum Archetype { SWITCH_SEQUENCE, STEALTH_SABOTAGE, FETCH_AND_SLOT, LASER_BREAKERS, PRESSURE_OVERRIDE }
 
 const STEALTH_IDS := ["lap03_timeline", "lap06_pattern", "mara02_camera_cut"]
 const LASER_IDS := ["lap05_power", "lap10_anchors", "mara03_wiring"]
-const SWITCH_IDS := ["lap01_sequence", "lap08_release", "lap12_final_seal", "mara01_vault_seals", "mara05_blast_bolt"]
+const SWITCH_IDS := ["lap01_sequence", "lap08_release", "lap12_final_seal", "mara01_vault_seals"]
+const PRESSURE_IDS := ["mara05_blast_bolt"]
 
 var archetype: int = Archetype.SWITCH_SEQUENCE
 var total_steps: int = 3
@@ -54,6 +55,13 @@ var _scanner_active: bool = false
 var _alert_cooldown: float = 0.0
 var _door_opened: bool = false
 
+# Mode 5: Hydraulic Blast Valve + Live 45s Purge Countdown (Mara Echo 05 Climax)
+var _valves: Array[Dictionary] = [] # [{id, body, wheel, bulb_mat, cable_mat, done, label}]
+var _purge_timer: float = 0.0
+var _purge_active: bool = false
+var _purge_hud_accum: float = 0.0
+const PURGE_DURATION_SEC := 45.0
+
 func setup(p_parent: Node3D, p_interactables: Dictionary, p_room_size: Vector2, p_height: float,
 		p_exit_body: StaticBody3D, p_puzzle_id: String, p_variant: Dictionary, already_solved: bool = false, p_min_z: float = -99.0) -> void:
 	name = "WorldTaskController"
@@ -66,7 +74,9 @@ func setup(p_parent: Node3D, p_interactables: Dictionary, p_room_size: Vector2, 
 		_exit_pos = _exit_body.position
 	p_parent.add_child(self)
 
-	if p_puzzle_id in STEALTH_IDS:
+	if p_puzzle_id in PRESSURE_IDS:
+		archetype = Archetype.PRESSURE_OVERRIDE
+	elif p_puzzle_id in STEALTH_IDS:
 		archetype = Archetype.STEALTH_SABOTAGE
 	elif p_puzzle_id in LASER_IDS:
 		archetype = Archetype.LASER_BREAKERS
@@ -77,6 +87,8 @@ func setup(p_parent: Node3D, p_interactables: Dictionary, p_room_size: Vector2, 
 
 	var labels := _extract_labels(p_variant)
 	match archetype:
+		Archetype.PRESSURE_OVERRIDE:
+			_spawn_hydraulic_valves(["NORTH PRESSURE VALVE", "WEST CRYOGENIC VALVE", "EAST HYDRAULIC VALVE"])
 		Archetype.SWITCH_SEQUENCE:
 			_strict_order = true
 			_spawn_wall_switches(labels, false)
@@ -262,6 +274,79 @@ func _spawn_fetch_and_slot(labels: Array[String]) -> void:
 		_pickups.append({"id": pid, "body": pbody, "picked": false, "label": labels[i]})
 
 # ==============================================================================
+# 5: HYDRAULIC BLAST VALVES + LIVE 45s CRYOGENIC PURGE COUNTDOWN (MARA ECHO 05)
+# ==============================================================================
+func _spawn_hydraulic_valves(labels: Array[String]) -> void:
+	var hx := _room_size.x * 0.5 - 0.16
+	var hz := _room_size.y * 0.5 - 0.16
+	total_steps = 3
+	_valves.clear()
+
+	# Central heavy hydraulic manifold column pulsing amber/red
+	var col_mat := _mat(Color(0.18, 0.20, 0.23), 0.5, 0.45)
+	_add_box(self, Vector3(0.46, 1.35, 0.46), Vector3(0.0, 0.675, 0.4), col_mat)
+	var dome := MeshInstance3D.new()
+	var ds := SphereMesh.new()
+	ds.radius = 0.14
+	ds.height = 0.28
+	dome.mesh = ds
+	dome.position = Vector3(0.0, 1.42, 0.4)
+	dome.material_override = _mat(Color(0.98, 0.24, 0.14), 0.2, 0.1, Color(0.98, 0.20, 0.10) * 1.8)
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dome)
+
+	var placements := [
+		{"pos": Vector3(-hx, 1.28, -hz * 0.15), "yaw": PI * 0.5},
+		{"pos": Vector3(hx, 1.28, -hz * 0.15), "yaw": -PI * 0.5},
+		{"pos": Vector3(-hx * 0.55, 1.28, hz - 0.04), "yaw": PI}
+	]
+	for i in range(3):
+		var pl: Dictionary = placements[i]
+		var vid := "wtask_valve_%d" % i
+		var pos: Vector3 = pl["pos"]
+		var yaw: float = float(pl["yaw"])
+		var body := _make_world_body(vid, labels[i], "CRANK BLAST VALVE (%d/3)" % (i + 1), pos, Vector3(0.62, 0.62, 0.26), yaw)
+
+		# Steel pipe manifold plate
+		_add_box(body, Vector3(0.48, 0.48, 0.10), Vector3.ZERO, _mat(Color(0.16, 0.18, 0.22), 0.5, 0.5))
+		# 3D Red/Steel Spinning Valve Wheel (TorusMesh + 2 cross spokes!)
+		var wheel := Node3D.new()
+		wheel.position = Vector3(0.0, 0.0, 0.14)
+		body.add_child(wheel)
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.14
+		tm.outer_radius = 0.22
+		tm.rings = 14
+		tm.ring_segments = 10
+		ring.mesh = tm
+		ring.rotation.x = PI * 0.5
+		ring.material_override = _mat(Color(0.84, 0.20, 0.16), 0.38, 0.45)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wheel.add_child(ring)
+		_add_box(wheel, Vector3(0.36, 0.045, 0.045), Vector3.ZERO, _mat(Color(0.65, 0.68, 0.72), 0.3, 0.7))
+		_add_box(wheel, Vector3(0.045, 0.36, 0.045), Vector3.ZERO, _mat(Color(0.65, 0.68, 0.72), 0.3, 0.7))
+
+		var bulb_mat := _mat(Color(0.98, 0.22, 0.14), 0.2, 0.0, Color(0.98, 0.20, 0.12) * 1.7)
+		var bulb := MeshInstance3D.new()
+		var bs := SphereMesh.new()
+		bs.radius = 0.044
+		bs.height = 0.088
+		bulb.mesh = bs
+		bulb.position = Vector3(0.0, 0.28, 0.09)
+		bulb.material_override = bulb_mat
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(bulb)
+
+		var cable_mat := _mat(Color(0.70, 0.14, 0.10), 0.35, 0.15, Color(0.52, 0.08, 0.06))
+		_spawn_floor_cable(Vector3(pos.x * 0.92, 0.03, pos.z * 0.92), Vector3(_exit_pos.x + (i - 1) * 0.28, 0.03, _exit_pos.z + 0.18), cable_mat)
+
+		_valves.append({
+			"id": vid, "body": body, "wheel": wheel, "bulb_mat": bulb_mat, "cable_mat": cable_mat,
+			"done": false, "label": labels[i]
+		})
+
+# ==============================================================================
 # LIVE SWEEPING 3D SECURITY CAMERA / ECHO LASER SCANNER CONE
 # ==============================================================================
 func _spawn_cctv_scanner(is_laser: bool) -> void:
@@ -317,6 +402,28 @@ func _process(delta: float) -> void:
 
 	if _alert_cooldown > 0.0:
 		_alert_cooldown = maxf(0.0, _alert_cooldown - delta)
+
+	# Live 45-second Hydraulic Purge Countdown (Mara Echo 05 Climax!)
+	if _purge_active and not is_done:
+		_purge_timer -= delta
+		_purge_hud_accum += delta
+		if _purge_timer <= 0.0:
+			# Reset valves safely with dramatic hiss so player can retry immediately!
+			_purge_active = false
+			completed_steps = 0
+			AudioEngine.play_sfx("glitch_hit", -2.0)
+			SettingsManager.trigger_haptic(55)
+			for v in _valves:
+				v["done"] = false
+				(v["bulb_mat"] as StandardMaterial3D).albedo_color = Color(0.98, 0.22, 0.14)
+				(v["bulb_mat"] as StandardMaterial3D).emission = Color(0.98, 0.20, 0.12) * 1.7
+				(v["cable_mat"] as StandardMaterial3D).albedo_color = Color(0.70, 0.14, 0.10)
+				(v["cable_mat"] as StandardMaterial3D).emission = Color(0.52, 0.08, 0.06)
+				(v["body"] as StaticBody3D).set_meta("action_verb", "CRANK BLAST VALVE")
+			step_progressed.emit(0, total_steps, "⚠ PRESSURE RE-SEALED! Crank all 3 Hydraulic Valves within 45s to override the blast bolt!")
+		elif _purge_hud_accum >= 1.0:
+			_purge_hud_accum = 0.0
+			step_progressed.emit(completed_steps, total_steps, "⏱ BLAST PURGE: %ds LEFT — Crank remaining Hydraulic Valves (%d/3)!" % [ceili(_purge_timer), completed_steps])
 
 	# Sweep the live 3D security scanner cone and check if player steps inside the red beam!
 	if _scanner_active and is_instance_valid(_scanner_pivot):
@@ -429,6 +536,38 @@ func handle_interaction(interaction_id: String) -> bool:
 			step_progressed.emit(completed_steps, total_steps, "⚡ CELL %d/3 LOCKED IN! Grab the next glowing cell." % completed_steps)
 		return true
 
+	# Case D: Crank Hydraulic Blast Valve Wheels (Mara Echo 05 — 45s countdown!)
+	for v in _valves:
+		if str(v["id"]) == interaction_id:
+			if bool(v["done"]):
+				step_progressed.emit(completed_steps, total_steps, "Valve already vented!")
+				return true
+			if not _purge_active:
+				_purge_active = true
+				_purge_timer = PURGE_DURATION_SEC
+				_purge_hud_accum = 0.0
+			v["done"] = true
+			completed_steps += 1
+			AudioEngine.play_sfx("door_creak", -2.0)
+			SettingsManager.trigger_haptic(34)
+			var wheel: Node3D = v["wheel"]
+			if is_instance_valid(wheel):
+				var tw := create_tween()
+				tw.tween_property(wheel, "rotation:z", wheel.rotation.z + TAU, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			var bmat: StandardMaterial3D = v["bulb_mat"]
+			bmat.albedo_color = Color(0.28, 0.88, 0.98)
+			bmat.emission = Color(0.20, 0.82, 0.96) * 1.9
+			var cmat: StandardMaterial3D = v["cable_mat"]
+			cmat.albedo_color = Color(0.26, 0.86, 0.96)
+			cmat.emission = Color(0.18, 0.76, 0.92) * 1.4
+			(v["body"] as StaticBody3D).set_meta("action_verb", "VENTED ✓")
+			if completed_steps >= total_steps:
+				_purge_active = false
+				_finish_task()
+			else:
+				step_progressed.emit(completed_steps, total_steps, "💨 VALVE %d/3 VENTED! (%ds left — sprint to the next hydraulic wheel!)" % [completed_steps, ceili(_purge_timer)])
+			return true
+
 	return false
 
 func _finish_task() -> void:
@@ -459,6 +598,11 @@ func open_exit_door(immediate: bool = false) -> void:
 func get_next_target_id() -> String:
 	if is_done:
 		return ""
+	if archetype == Archetype.PRESSURE_OVERRIDE:
+		for v in _valves:
+			if not bool(v["done"]):
+				return str(v["id"])
+		return ""
 	if archetype == Archetype.FETCH_AND_SLOT:
 		if _carrying_idx != -1:
 			return _receiver_id
@@ -475,6 +619,8 @@ func get_guidance_hint() -> String:
 	if is_done:
 		return "Door is physically open! Walk through the exit."
 	match archetype:
+		Archetype.PRESSURE_OVERRIDE:
+			return "Crank all 3 spinning Hydraulic Blast Valves within 45 seconds (%d/3)!" % completed_steps
 		Archetype.STEALTH_SABOTAGE:
 			return "Dodge the red CCTV scanner cone and yank all 3 wall junction boxes (%d/3)." % completed_steps
 		Archetype.LASER_BREAKERS:

@@ -11,18 +11,18 @@ const ENDING_IDS: Array[String] = [
 ]
 
 const CLIFFHANGERS: Dictionary = {
-	1: ["VAULT SEALED — FIRST PAPER BINDER SECURED",
-		"You ignored ECHO's fake lockdown override and pulled the physical intake ledger off the shelf.",
-		"NEXT — ECHO 02: CAMERA HALLWAY (02:54 AM)\nECHO is already re-cutting the hallway surveillance feed so the night guard blames the wrong person."],
-	2: ["TAMPERED FOOTAGE EXPOSED",
-		"You matched the thermal printer strip against the live monitors and bypassed the magnetic door.",
-		"NEXT — ECHO 03: THE RELAY JUNCTION (03:06 AM)\nECHO just killed the stairwell power. Rewire the archive bus using your own schematic before the blast doors drop."],
-	3: ["POWER REROUTED OUTSIDE ECHO",
-		"Archive Bus → Intercom → Fire Door. You left your hand-drawn diagram taped inside the cabinet for whoever comes next.",
-		"NEXT — ECHO 04: DR. VALE'S DESK (03:12 AM)\nDr. Vale just signed Stop Order VS-017 and pulled the master switch — then the telephone rang in the empty room."],
-	4: ["STOP ORDER SECURED UNDER YOUR COAT",
-		"All five physical files are hidden inside your coat. The Archivist is holding the service corridor for you.",
-		"NEXT — ECHO 05: THE SERVICE EXIT (03:17 AM)\nThe outer blast door is locked. ECHO is offering you a deal over the PA: leave the paper files behind, and walk out free."]
+	1: ["VAULT B BREACHED — ECHO KNOWS YOU'RE AWAKE",
+		"You slammed all three mechanical seal levers in ink-date order and hid the 2009 Intake Ledger under your coat as the Halon gas hissed behind you.",
+		"NEXT — ECHO 02: CAMERA HALLWAY (02:54 AM)\nECHO just took over the hallway CCTV turret. Stay out of its red scanner beam and rip out its three wall feeds before it frames the Archivist."],
+	2: ["SURVEILLANCE BLINDED — ARCHIVIST STILL ALIVE",
+		"Sparks rained from the ceiling camera as you yanked the third feed. On the floor lies the unedited PR-7100 counter strip — proof ECHO falsified the breach.",
+		"NEXT — ECHO 03: THE RELAY JUNCTION (03:06 AM)\nECHO just cut stairwell power and armed the containment laser across your own maintenance bay. Dodge the red sweep and flip your three breakers."],
+	3: ["POWER RIPPED OUT OF ECHO'S HANDS",
+		"Floodlights blasted back across the stairwell! You taped your hand-drawn wiring schematic inside the metal cabinet — for whoever wakes up in this room years from now.",
+		"NEXT — ECHO 04: DR. VALE'S DESK (03:12 AM)\nYou hear a rotary phone ringing upstairs. Dr. Vale's office door stands half-open, his chair is still warm — and three glowing shutdown reels are scattered across the deck."],
+	4: ["STOP ORDER VS-017 HIDDEN UNDER YOUR COAT",
+		"Dr. Vale vanished seconds before you arrived, leaving his last voice tape spinning: 'The machine didn't stop, Mara.' All three backup cells are locked into the console.",
+		"NEXT — ECHO 05: THE SERVICE EXIT (03:17 AM — FINALE)\nSnow is howling outside the outer blast door. ECHO speaks softly over the PA with a devil's bargain — and three pressurized hydraulic wheels stand between you and freedom."]
 }
 
 static func endings() -> Dictionary:
@@ -86,10 +86,10 @@ static func _echo01() -> Dictionary:
 			["THOUGHT", "11 January 2009, 02:41 AM. Emergency lamps are glowing red. I need the intake binder and the manual vault lock."]
 		],
 		"objectives": [
-			["intercom_checked", "Answer Dr. Vale's wall intercom to confirm the shutdown."],
-			["binder_taken", "Take the 2009 Paper Intake Binder from the archive shelf."],
-			["mara01_vault_seals_solved", "Enter the physical stamp order on the Vault Seal Lock."],
-			["", "Slip through the Service Corridor Door."]
+			["intercom_checked", "Answer Dr. Vale's ringing wall intercom."],
+			["binder_taken", "Grab the 2009 Paper Intake Binder from the archive shelf."],
+			["mara01_vault_seals_solved", "Pull all 3 physical Wall Seal Levers in chronological ink-date order."],
+			["", "Slip through the open Service Corridor Door."]
 		],
 		"props": [
 			["ArchiveShelf", [-2.6, 0.6, -1.2], [1.4, 1.2, 0.6], [0.24, 0.20, 0.16]],
@@ -134,9 +134,9 @@ static func _echo02() -> Dictionary:
 			["MARA", "It's editing the cameras live! The mechanical printer strip on the desk can't be rewritten."]
 		],
 		"objectives": [
-			["printer_read", "Inspect the Mechanical Thermal Printer Strip on the security desk."],
-			["mara02_camera_cut_solved", "Separate Real Printer Events from ECHO's Edited Footage at the Monitor Console."],
-			["", "Pass through the Magnetic Security Door."]
+			["printer_read", "Grab the Mechanical Thermal Printer Strip from the security desk."],
+			["mara02_camera_cut_solved", "Dodge the sweeping red CCTV scanner cone and yank all 3 Wall Junction Boxes."],
+			["", "Escape through the Magnetic Security Door."]
 		],
 		"props": [
 			["SecurityDesk", [-1.9, 0.45, 0.5], [1.2, 0.9, 2.2], [0.22, 0.24, 0.28]],
@@ -172,9 +172,9 @@ static func _echo03() -> Dictionary:
 			["MARA", "This is my own maintenance bay. I wired these breakers myself — I'll bypass ECHO completely."]
 		],
 		"objectives": [
-			["diagram_checked", "Check Mara's Wiring Schematic on the workbench."],
-			["mara03_wiring_solved", "Rewire the Breaker Panel in the exact schematic order."],
-			["", "Take the Stairwell Fire Door up to Dr. Vale's Desk."]
+			["diagram_checked", "Check Mara's hand-drawn Wiring Schematic on the workbench."],
+			["mara03_wiring_solved", "Dodge the sweeping Containment Laser and flip all 3 Wall Relay Breakers."],
+			["", "Race through the Stairwell Fire Door up to Dr. Vale's Desk."]
 		],
 		"props": [
 			["Workbench", [-2.5, 0.45, 0.2], [1.6, 0.9, 0.9], [0.26, 0.22, 0.18]],
@@ -210,9 +210,9 @@ static func _echo04() -> Dictionary:
 			["MARA", "Dr. Vale's tape is still spinning. I need the signed Stop Order and to verify which files are authentic before ECHO erases them."]
 		],
 		"objectives": [
-			["stop_order_taken", "Collect Dr. Vale's Signed Stop Order VS-017 from the desk."],
-			["mara04_stop_order_solved", "Authenticate the genuine shutdown records at the Archive Terminal."],
-			["", "Head down to the Service Exit."]
+			["stop_order_taken", "Collect Dr. Vale's Signed Stop Order VS-017 from his desk."],
+			["mara04_stop_order_solved", "Hunt all 3 glowing 3D Power Cells and plug them into the Receiver Rack."],
+			["", "Descend the Service Exit Stairs."]
 		],
 		"props": [
 			["ValeDesk", [0.0, 0.45, -0.6], [2.2, 0.9, 1.0], [0.24, 0.19, 0.15]],
@@ -249,10 +249,10 @@ static func _echo05() -> Dictionary:
 			["MARA", "03:17 AM. The Archivist held the corridor for me. One last decision before the doors seal forever."]
 		],
 		"objectives": [
-			["archivist_note_read", "Read the Archivist's Note taped beside the blast door."],
-			["mara05_blast_bolt_solved", "Release the Manual Blast Bolt Lock."],
-			["mara_final_decision_made", "Make Mara's Final Decision at the Service Exit Panel."],
-			["", "Step through the Outer Blast Door."]
+			["archivist_note_read", "Read the Archivist's Coat Note taped beside the blast door."],
+			["mara05_blast_bolt_solved", "Crank all 3 spinning 3D Hydraulic Blast Valves within 45 seconds!"],
+			["mara_final_decision_made", "Commit Mara's irreversible Final Decision at the Service Exit Panel."],
+			["", "Step out through the Outer Blast Door into the 2009 snow."]
 		],
 		"props": [
 			["SteelTray", [-2.2, 0.45, -1.0], [1.1, 0.9, 0.7], [0.28, 0.30, 0.34]],
