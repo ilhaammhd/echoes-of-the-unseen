@@ -113,7 +113,13 @@ func _ready() -> void:
 	_name_edit.placeholder_text = "Enter your name"
 	_name_edit.max_length = 16
 	UITheme.style_input(_name_edit)
-	_name_edit.text_changed.connect(func(_t: String) -> void: _refresh_slots())
+	_name_edit.text_changed.connect(func(new_t: String) -> void:
+		var clean := new_t.strip_edges()
+		if clean.length() >= 2 and is_instance_valid(SettingsManager):
+			SettingsManager.set_setting("player_alias", clean)
+			SettingsManager.set_setting("name_confirmed", true)
+		_refresh_slots()
+	)
 	left_col.add_child(_name_edit)
 
 	_build_host_section(left_col)

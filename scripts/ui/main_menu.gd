@@ -9,10 +9,12 @@ var _time: float = 0.0
 var _primary_box: VBoxContainer
 var _mp_sub_box: VBoxContainer
 var _continue_btn: Button
+var _profile_btn: Button
 var _notice_lbl: Label
 var _menu_card: Control
 var _modal_layer: CenterContainer
 var _fade_rect: ColorRect
+var _require_name_modal: bool = false
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -43,9 +45,16 @@ func _ready() -> void:
 		_notice_lbl.visible = true
 		SaveManager.last_load_error = ""
 
+	# Require every player to enter their display name once after downloading the game
+	# so friends always see real names above characters in Local Wi-Fi Multiplayer.
+	if DisplayServer.get_name() != "headless" and is_instance_valid(SettingsManager) and not bool(SettingsManager.get_setting("name_confirmed", false)):
+		call_deferred("_open_player_name_modal", true)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if is_instance_valid(_modal_layer) and _modal_layer.visible:
+			if _require_name_modal:
+				return
 			AudioEngine.play_sfx("ui_click", -5.0)
 			_clear_modal()
 		elif is_instance_valid(_mp_sub_box) and _mp_sub_box.visible:
@@ -134,6 +143,15 @@ func _build_ui() -> void:
 	top_utils.alignment = BoxContainer.ALIGNMENT_END
 	top_utils.add_theme_constant_override("separation", 8)
 	top_bar.add_child(top_utils)
+
+	_profile_btn = Button.new()
+	_profile_btn.text = "PLAYER: %s" % str(SettingsManager.get_setting("player_alias", "Sleeper")).to_upper()
+	UITheme.style_button(_profile_btn, false, 38.0)
+	_profile_btn.pressed.connect(func() -> void:
+		AudioEngine.play_sfx("ui_click", -5.0)
+		_open_player_name_modal(false)
+	)
+	top_utils.add_child(_profile_btn)
 
 	var howto_btn := Button.new()
 	howto_btn.text = "How to Play"
@@ -817,3 +835,98 @@ func _open_mara_menu() -> void:
 
 func _launch_first_time_intro() -> void:
 	GameManager.play_intro_cinematic(true)
+
+func _open_player_name_modal(mandatory: bool) -> void:
+	_clear_modal()
+	_require_name_modal = mandatory
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(580, 310)
+	card.add_theme_stylebox_override("panel", UITheme.make_panel_style(false, UITheme.COL_ACCENT_HI, true))
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	card.add_child(vb)
+
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	var tag := Label.new()
+	tag.text = "WELCOME TO ECHOES OF THE UNSEEN  •  PLAYER IDENTITY" if mandatory else "CHANGE PLAYER NAME"
+	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tag.add_theme_font_size_override("font_size", 12)
+	tag.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	top.add_child(tag)
+
+	if not mandatory:
+		var close_btn := Button.new()
+		close_btn.text = "Cancel"
+		UITheme.style_button(close_btn, false, 34.0)
+		close_btn.pressed.connect(func() -> void:
+			_require_name_modal = false
+			_clear_modal()
+		)
+		top.add_child(close_btn)
+
+	var hdr := Label.new()
+	hdr.text = "ENTER YOUR NAME"
+	hdr.add_theme_font_size_override("font_size", 24)
+	hdr.add_theme_color_override("font_color", UITheme.COL_TEXT)
+	vb.add_child(hdr)
+
+	var desc := Label.new()
+	desc.text = "Your friends will see this name above your character and in the lobby when playing Local Wi-Fi Multiplayer (2–5 players)."
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 13)
+	desc.add_theme_color_override("font_color", UITheme.COL_MUTED)
+	vb.add_child(desc)
+
+	var current_alias := str(SettingsManager.get_setting("player_alias", "Sleeper"))
+	var name_input := LineEdit.new()
+	name_input.text = "" if (mandatory and current_alias == "Sleeper") else current_alias
+	name_input.placeholder_text = "Type your name (e.g. Alex, Sara, Rohan)..."
+	name_input.max_length = 16
+	name_input.custom_minimum_size = Vector2(0, 48)
+	UITheme.style_input(name_input)
+	vb.add_child(name_input)
+
+	var err_lbl := Label.new()
+	err_lbl.text = ""
+	err_lbl.visible = false
+	err_lbl.add_theme_font_size_override("font_size", 12)
+	err_lbl.add_theme_color_override("font_color", UITheme.COL_ACCENT_HI)
+	vb.add_child(err_lbl)
+
+	var save_fn := func() -> void:
+		var clean := name_input.text.strip_edges()
+		if clean.length() < 2:
+			AudioEngine.play_sfx("door_locked", -4.0)
+			err_lbl.text = "Please enter a name with at least 2 letters so your friends recognize you."
+			err_lbl.visible = true
+			return
+		if clean.to_lower() == "sleeper" and mandatory:
+			AudioEngine.play_sfx("door_locked", -4.0)
+			err_lbl.text = "Please enter your real name or nickname instead of 'Sleeper'."
+			err_lbl.visible = true
+			return
+		AudioEngine.play_sfx("ui_click", -3.0)
+		SettingsManager.set_setting("player_alias", clean)
+		SettingsManager.set_setting("name_confirmed", true)
+		_require_name_modal = false
+		if is_instance_valid(_profile_btn):
+			_profile_btn.text = "PLAYER: %s" % clean.to_upper()
+		_clear_modal()
+
+	name_input.text_submitted.connect(func(_t: String) -> void: save_fn.call())
+
+	var save_btn := Button.new()
+	save_btn.text = "✓  SAVE MY NAME & ENTER" if mandatory else "✓  UPDATE NAME"
+	save_btn.custom_minimum_size = Vector2(0, 48)
+	UITheme.style_button(save_btn, true, 48.0)
+	save_btn.pressed.connect(save_fn)
+	vb.add_child(save_btn)
+
+	_modal_layer.add_child(card)
+	_modal_layer.visible = true
+	if is_instance_valid(_menu_card):
+		_menu_card.visible = false
+	name_input.grab_focus()

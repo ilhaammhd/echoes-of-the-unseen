@@ -50,6 +50,7 @@ const DEFAULTS: Dictionary = {
 	"interact_highlight": true,
 	# Identity & debugging
 	"player_alias": "Sleeper",
+	"name_confirmed": false,
 	"custom_seed": 0,
 	"intro_watched": false
 }
